@@ -28,7 +28,7 @@
       flex-direction: column;
     }
 
-    /* نوار هدر بالای صفحه */
+    /* هدر بالای صفحه */
     header {
       background: #1e293b;
       padding: 10px 20px;
@@ -61,7 +61,7 @@
       border: 1px solid rgba(249, 115, 22, 0.3);
     }
 
-    /* کارت‌های آمار و زمان */
+    /* کارت‌های آمار */
     .header-stats {
       display: flex;
       gap: 12px;
@@ -89,16 +89,15 @@
       font-size: 1.05rem;
     }
 
-    /* فضای نقشه */
+    /* کانتینر نقشه */
     #map {
       flex: 1;
       width: 100%;
       height: 100%;
-      min-height: 400px;
       background: #0f172a;
     }
 
-    /* سفارشی‌سازی پنجره اطلاعات (Popup) */
+    /* پاپ‌آپ‌ها */
     .leaflet-popup-content-wrapper {
       background: #1e293b !important;
       color: #f8fafc !important;
@@ -113,22 +112,18 @@
       background: #1e293b !important;
     }
 
-    .fire-popup h4 {
-      color: #ef4444;
+    .popup-content h4 {
+      color: #f97316;
       margin-bottom: 6px;
       font-size: 0.92rem;
       border-bottom: 1px solid #334155;
       padding-bottom: 4px;
     }
 
-    .fire-popup p {
+    .popup-content p {
       font-size: 0.8rem;
       margin: 4px 0;
       color: #cbd5e1;
-    }
-
-    .fire-popup strong {
-      color: #f8fafc;
     }
 
     @media (max-width: 768px) {
@@ -168,38 +163,102 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    // راه‌اندازی نقشه با مرکزیت استان فارس
+    // ۱. راه‌اندازی نقشه
     const map = L.map('map', {
       center: [29.6103, 53.0],
       zoom: 7,
       zoomControl: true
     });
 
-    // لایه استاندارد و پایدار OpenStreetMap (تضمین لود بدون تحریم و قطعی)
+    // ۲. لایه‌های پایه نقشه (معمول و ماهواره‌ای)
     const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
 
-    // لایه ماهواره‌ای گوگل برای بررسی دقیق‌تر عوارض زمین
     const satelliteLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
       attribution: '&copy; Google Maps',
       maxZoom: 20
     });
 
-    // کنترل سوئیچ بین نقشه معمولی و ماهواره‌ای
+    // ۳. ایجاد گروه‌های لایه‌ای برای مدیریت بهتر
+    const firesLayerGroup = L.layerGroup().addTo(map);
+    const boundaryLayerGroup = L.layerGroup().addTo(map);
+    const protectedLayerGroup = L.layerGroup().addTo(map);
+    const huntingLayerGroup = L.layerGroup().addTo(map);
+
+    // ۴. بارگذاری مرز استان فارس (fars.geojson)
+    fetch('./fars.geojson')
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: {
+            color: '#38bdf8',
+            weight: 3,
+            fillColor: '#38bdf8',
+            fillOpacity: 0.05
+          }
+        }).addTo(boundaryLayerGroup);
+      })
+      .catch(err => console.log('خطا در بارگذاری مرز استان:', err));
+
+    // ۵. بارگذاری مناطق حفاظت‌شده (protected_areas.geojson)
+    fetch('./protected_areas.geojson')
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: {
+            color: '#22c55e',
+            weight: 2,
+            fillColor: '#22c55e',
+            fillOpacity: 0.15
+          },
+          onEachFeature: (feature, layer) => {
+            const name = feature.properties.name || feature.properties.NAME || 'منطقه حفاظت‌شده';
+            layer.bindPopup(`<div class="popup-content"><h4>🌿 ${name}</h4><p>منطقه حفاظت‌شده زیست‌محیطی</p></div>`);
+          }
+        }).addTo(protectedLayerGroup);
+      })
+      .catch(err => console.log('خطا در مناطق حفاظت‌شده:', err));
+
+    // ۶. بارگذاری مناطق شکارممنوع (hunting_banned.geojson)
+    fetch('./hunting_banned.geojson')
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: {
+            color: '#eab308',
+            weight: 1.5,
+            dashArray: '4, 4',
+            fillColor: '#eab308',
+            fillOpacity: 0.1
+          },
+          onEachFeature: (feature, layer) => {
+            const name = feature.properties.name || feature.properties.NAME || 'منطقه شکارممنوع';
+            layer.bindPopup(`<div class="popup-content"><h4>⚠️ ${name}</h4><p>محدوده شکارممنوع</p></div>`);
+          }
+        }).addTo(huntingLayerGroup);
+      })
+      .catch(err => console.log('خطا در مناطق شکارممنوع:', err));
+
+    // ۷. کنترل‌کننده لایه‌ها (Layer Control) برای روشن/خاموش کردن لایه‌ها
     const baseMaps = {
       "نقشه استاندارد": osmLayer,
       "تصویر ماهواره‌ای": satelliteLayer
     };
-    L.control.layers(baseMaps, null, { position: 'topleft' }).addTo(map);
 
-    // دریافت داده‌های آتش‌سوزی
+    const overlayMaps = {
+      "🔥 کانون‌های حریق": firesLayerGroup,
+      "🛡️ مرز استان فارس": boundaryLayerGroup,
+      "🌿 مناطق حفاظت‌شده": protectedLayerGroup,
+      "⚠️ مناطق شکارممنوع": huntingLayerGroup
+    };
+
+    L.control.layers(baseMaps, overlayMaps, { position: 'topleft', collapsed: false }).addTo(map);
+
+    // ۸. دریافت داده‌های آتش‌سوزی و نمایش روی نقشه
     fetch('./fires.json?t=' + new Date().getTime())
-      .then(response => {
-        if (!response.ok) throw new Error('فایل داده یافت نشد');
-        return response.json();
-      })
+      .then(res => res.json())
       .then(data => {
         const fires = data.fires || [];
         document.getElementById('fireCount').textContent = fires.length;
@@ -216,7 +275,6 @@
           lastUpdateEl.textContent = 'ثبت نشده';
         }
 
-        // رسم نقاط آتش در صورت وجود
         fires.forEach(fire => {
           const lat = parseFloat(fire.latitude);
           const lon = parseFloat(fire.longitude);
@@ -231,10 +289,10 @@
             weight: 2,
             opacity: 1,
             fillOpacity: 0.85
-          }).addTo(map);
+          }).addTo(firesLayerGroup);
 
           marker.bindPopup(`
-            <div class="fire-popup">
+            <div class="popup-content">
               <h4>🔥 کانون فعال حریق</h4>
               <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
               <p><strong>شدت حرارت (FRP):</strong> ${frp}</p>
@@ -243,21 +301,14 @@
             </div>
           `);
         });
-
-        if (fires.length > 0) {
-          const bounds = fires.map(f => [parseFloat(f.latitude), parseFloat(f.longitude)]);
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
-        }
       })
       .catch(err => {
         console.warn('وضعیت fires.json:', err);
         document.getElementById('lastUpdate').textContent = 'بروزرسانی اولیه';
       });
 
-    // حل مشکل عدم لود کامل ابعاد نقشه در رندرهای اولیه
-    setTimeout(() => {
-      map.invalidateSize();
-    }, 400);
+    // تنظیم ابعاد نقشه
+    setTimeout(() => { map.invalidateSize(); }, 400);
   </script>
 </body>
 </html>
