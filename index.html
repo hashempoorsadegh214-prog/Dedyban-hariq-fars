@@ -178,10 +178,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    // تنظیم اولیه نقشه روی مختصات استان فارس
     const map = L.map('map', {
-      center: [29.6, 53.0],
-      zoom: 7,
       zoomControl: true
     });
 
@@ -194,7 +191,7 @@
     const firesLayerGroup = L.layerGroup().addTo(map);
     const boundaryLayerGroup = L.layerGroup().addTo(map);
 
-    // تابع برای بارگذاری مرز استان فارس با پسوند json یا geojson
+    // بارگذاری مرز استان فارس با بیشترین دقت و زوم کامل تمام‌صفحه روی استان
     function loadFarsBoundary() {
       const candidates = ['./fars.json', './fars.geojson'];
       
@@ -212,13 +209,13 @@
                 weight: 3.5,
                 opacity: 1,
                 fillColor: 'transparent',
-                dashArray: null        // خط ممتد و بدون نقطه‌چین
+                dashArray: null        // خط ممتد
               }
             }).addTo(boundaryLayerGroup);
 
-            // زوم خودکار نقشه دقیقاً روی محدوده استان فارس
+            // زوم کاملاً فیت و خودکار روی کل مرز استان فارس بدون فاصله اضافی
             try {
-              map.fitBounds(boundaryLayer.getBounds(), { padding: [20, 20] });
+              map.fitBounds(boundaryLayer.getBounds(), { padding: [5, 5] });
             } catch (e) {}
           })
           .catch(() => tryFetch(index + 1));
@@ -232,14 +229,13 @@
     // بارگذاری کانون‌های حریق مستقیماً از fires.json
     fetch('./fires.json?t=' + new Date().getTime())
       .then(r => {
-        if (!r.ok) throw new Error('فایل یافت نشد');
+        if (!r.ok) throw new Error();
         return r.json();
       })
       .then(data => {
         const fires = data.fires || [];
         document.getElementById('fireCount').textContent = fires.length;
 
-        // تنظیم تاریخ و ساعت شمسی
         const updateEl = document.getElementById('updateDate');
         if (data.updated_at_utc) {
           try {
@@ -254,7 +250,6 @@
           updateEl.textContent = 'امروز';
         }
 
-        // افزودن تک‌تک نقاط حریق به نقشه
         fires.forEach(f => {
           const lat = parseFloat(f.lat);
           const lon = parseFloat(f.lng);
