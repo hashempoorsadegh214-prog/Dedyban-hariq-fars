@@ -1,85 +1,188 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>دیده‌بان حریق استان فارس</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دیده‌بان حریق استان فارس | پایش ماهواره‌ای ناسا</title>
+
+  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Google Fonts - Vazirmatn -->
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+
   <style>
-    body { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    #header {
-      background: #1e293b;
-      color: #fff;
-      padding: 12px 20px;
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body, html {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    /* نوار بالا و عنوان */
+    .header-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px 20px;
+      max-width: 360px;
+      width: calc(100% - 32px);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      transition: all 0.3s ease;
+    }
+
+    .title-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      gap: 12px;
+      margin-bottom: 12px;
     }
-    #map { height: calc(100vh - 58px); width: 100vw; }
-    .badge {
-      background: #ef4444;
-      color: white;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      font-size: 0.85rem;
-      font-weight: bold;
+
+    .fire-badge {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+      font-size: 20px;
     }
-    .info-time { font-size: 0.8rem; color: #94a3b8; }
-  </style>
-</head>
-<body>
 
-  <div id="header">
-    <div style="font-weight:bold; font-size:1.1rem;">🔥 دیده‌بان حریق استان فارس (VIIRS 375m)</div>
-    <div>
-      <span class="info-time" id="last-update">در حال دریافت...</span>
-      <span class="badge" id="fire-count">0 نقطه</span>
-    </div>
-  </div>
+    h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.4;
+    }
 
-  <div id="map"></div>
+    .subtitle {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // تنظیم مرکز نقشه روی استان فارس (شیراز)
-    const map = L.map('map').setView([29.5, 53.0], 7);
+    /* کارت‌های وضعیت */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors | NASA FIRMS'
-    }).addTo(map);
+    .stat-box {
+      background: rgba(30, 41, 59, 0.7);
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
 
-    fetch('fires.json')
-      .then(res => res.json())
-      .then(data => {
-        document.getElementById('last-update').textContent = 'بروزرسانی: ' + data.updated_at_utc;
-        document.getElementById('fire-count').textContent = data.total_count + ' نقطه حریق';
+    .stat-label {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 4px;
+    }
 
-        data.fires.forEach(pt => {
-          const marker = L.circleMarker([pt.lat, pt.lng], {
-            radius: 6,
-            fillColor: "#ff3b30",
-            color: "#ffffff",
-            weight: 1,
-            opacity: 1,
-            fillOpacity: 0.85
-          }).addTo(map);
+    .stat-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
 
-          marker.bindPopup(`
-            <div style="direction:rtl; text-align:right;">
-              <b>نقطه داغ / حریق</b><br>
-              تاریخ: ${pt.acq_date}<br>
-              زمان ثبت: ${pt.acq_time} UTC<br>
-              ماهواره: ${pt.satellite}<br>
-              دما/روشنایی: ${pt.brightness} K
-            </div>
-          `);
-        });
-      })
-      .catch(err => {
-        console.error(err);
-        document.getElementById('last-update').textContent = 'خطا در بارگذاری داده‌ها';
-      });
-  </script>
-</body>
-</html>
+    .stat-value.fire-count {
+      color: #f87171;
+    }
+
+    .status-footer {
+      margin-top: 12px;
+      font-size: 0.72rem;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #22c55e;
+      margin-left: 6px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    /* دکمه‌های کنترل نقشه */
+    .map-controls {
+      position: absolute;
+      bottom: 24px;
+      right: 16px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-btn {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+      transition: all 0.2s;
+    }
+
+    .control-btn:hover {
+      background: #1e293b;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    /* شخصی‌سازی پنجره بازشونده (Popup) */
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border-radius: 12px !important;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+      padding: 4px;
+    }
+
+    .leaflet-popup-tip {
+      background: #0f17
