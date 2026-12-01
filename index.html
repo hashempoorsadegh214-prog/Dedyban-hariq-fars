@@ -7,7 +7,7 @@
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- فونت وزیر متن و تعریف فونت تیتر -->
+  <!-- فونت وزیر متن و تیتر -->
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
 
   <style>
@@ -34,7 +34,6 @@
       flex-direction: column;
     }
 
-    /* ۱. هدر قرمز متالیک مشابه سامانه اصلی */
     header {
       background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
       padding: 8px 24px;
@@ -46,7 +45,6 @@
       z-index: 1000;
     }
 
-    /* عنوان وسط با فونت تیتر */
     .header-center {
       grid-column: 2;
       text-align: center;
@@ -67,7 +65,6 @@
       margin-top: 2px;
     }
 
-    /* بخش آمار و تاریخ در گوشه‌ها */
     .header-left {
       grid-column: 1;
       display: flex;
@@ -105,7 +102,6 @@
       font-size: 1rem;
     }
 
-    /* نقشه */
     #map {
       flex: 1;
       width: 100%;
@@ -113,7 +109,6 @@
       background: #111827;
     }
 
-    /* پنجره اطلاعات (Popup) */
     .leaflet-popup-content-wrapper {
       background: #1f2937 !important;
       color: #ffffff !important;
@@ -142,7 +137,6 @@
       color: #d1d5db;
     }
 
-    /* کنترل لایه‌ها */
     .leaflet-control-layers {
       background: #1e293b !important;
       color: #f8fafc !important;
@@ -193,14 +187,12 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    // ۱. ایجاد نقشه
     const map = L.map('map', {
       center: [29.6103, 53.0],
       zoom: 7,
       zoomControl: true
     });
 
-    // لایه‌های نقشه پایه
     const googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
       attribution: '&copy; Google Satellite',
       maxZoom: 20
@@ -211,31 +203,29 @@
       maxZoom: 19
     });
 
-    // گروه‌های لایه‌ای
     const firesLayerGroup = L.layerGroup().addTo(map);
     const boundaryLayerGroup = L.layerGroup().addTo(map);
     const protectedLayerGroup = L.layerGroup().addTo(map);
     const huntingLayerGroup = L.layerGroup().addTo(map);
 
-    // ۲. بارگذاری مرز استان فارس (خط قرمز پیوسته و یکنواخت)
+    // ۱. بارگذاری مرز استان فارس
     fetch('./fars.json')
       .then(r => r.json())
       .then(data => {
         const lyr = L.geoJSON(data, {
           style: {
-            color: '#dc2626',      // قرمز پررنگ
+            color: '#dc2626',
             weight: 3.5,
             opacity: 1,
             fillColor: 'transparent',
-            dashArray: null        // کاملاً پیوسته (بدون نقطه‌چین)
+            dashArray: null
           }
         }).addTo(boundaryLayerGroup);
         try { map.fitBounds(lyr.getBounds(), { padding: [15, 15] }); } catch(e){}
       })
       .catch(e => console.warn('بارگذاری fars.json ناموفق بود:', e));
 
-    // ۳. بارگذاری مناطق حفاظت‌شده (خط سبز پیوسته و یکنواخت)
-    // ابتدا protected_areas.json و در صورت نیافتن protected_areas.geojson را امتحان می‌کند
+    // کمکی برای بارگذاری لایه‌ها (پشتیبانی از .json و .geojson)
     function fetchGeo(url1, url2, callback) {
       fetch(url1)
         .then(r => { if(!r.ok) throw new Error(); return r.json(); })
@@ -248,15 +238,16 @@
         });
     }
 
+    // ۲. بارگذاری مناطق حفاظت‌شده
     fetchGeo('./protected_areas.json', './protected_areas.geojson', (data) => {
       L.geoJSON(data, {
         style: {
-          color: '#16a34a',        // سبز پررنگ
+          color: '#16a34a',
           weight: 2,
           opacity: 0.9,
           fillColor: '#22c55e',
           fillOpacity: 0.25,
-          dashArray: null          // خط پیوسته
+          dashArray: null
         },
         onEachFeature: (feature, layer) => {
           const props = feature.properties || {};
@@ -266,16 +257,16 @@
       }).addTo(protectedLayerGroup);
     });
 
-    // ۴. بارگذاری مناطق شکارممنوع (خط زرد/نارنجی پیوسته و یکنواخت)
+    // ۳. بارگذاری مناطق شکارممنوع
     fetchGeo('./hunting_banned.json', './hunting_banned.geojson', (data) => {
       L.geoJSON(data, {
         style: {
-          color: '#d97706',        // رنگ کهربایی / نارنجی پیوسته
+          color: '#d97706',
           weight: 2,
           opacity: 0.9,
           fillColor: '#f59e0b',
           fillOpacity: 0.2,
-          dashArray: null          // خط پیوسته
+          dashArray: null
         },
         onEachFeature: (feature, layer) => {
           const props = feature.properties || {};
@@ -285,7 +276,6 @@
       }).addTo(huntingLayerGroup);
     });
 
-    // ۵. منوی لایه‌ها
     const baseMaps = {
       "تصویر ماهواره‌ای": googleSat,
       "نقشه استاندارد": osmMap
@@ -298,14 +288,13 @@
     };
     L.control.layers(baseMaps, overlayMaps, { position: 'topleft', collapsed: false }).addTo(map);
 
-    // ۶. بارگذاری نقاط حریق و تاریخ بروزرسانی شمسی
+    // ۴. بارگذاری کانون‌های حریق از fires.json با کلیدهای lat و lng
     fetch('./fires.json?t=' + new Date().getTime())
       .then(r => r.json())
       .then(data => {
         const fires = data.fires || [];
         document.getElementById('fireCount').textContent = fires.length;
 
-        // تاریخ بروزرسانی دقیق شمسی
         const updateEl = document.getElementById('updateDate');
         if (data.updated_at_utc) {
           try {
@@ -320,11 +309,16 @@
           updateEl.textContent = 'امروز';
         }
 
-        // رسم نقاط حریق
         fires.forEach(f => {
-          const lat = parseFloat(f.latitude);
-          const lon = parseFloat(f.longitude);
-          const frp = f.frp ? `${f.frp} MW` : 'نامشخص';
+          // تطبیق با کلیدهای lat و lng در فایل fires.json شما
+          const lat = parseFloat(f.lat);
+          const lon = parseFloat(f.lng);
+          
+          if (isNaN(lat) || isNaN(lon)) return; // اگر مختصات نامعتبر بود رد شو
+
+          const brightness = f.brightness ? `${f.brightness}` : 'نامشخص';
+          const confidence = f.confidence || 'نامشخص';
+          const satellite = f.satellite || 'VIIRS';
           const time = f.acq_time || '';
           const date = f.acq_date || '';
 
@@ -339,11 +333,12 @@
 
           marker.bindPopup(`
             <div class="popup-box">
-              <h4>🔥 حریق استان فارس</h4>
+              <h4>🔥 کانون حریق استان فارس</h4>
               <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
-              <p><strong>شدت حرارت (FRP):</strong> ${frp}</p>
-              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
-              <p><strong>وضعیت:</strong> فعال</p>
+              <p><strong>دما/درخشندگی (Brightness):</strong> ${brightness}</p>
+              <p><strong>اطمینان:</strong> ${confidence}</p>
+              <p><strong>سنجنده/ماهواره:</strong> ${satellite}</p>
+              <p><strong>تاریخ و ساعت:</strong> ${date} ${time}</p>
             </div>
           `);
         });
