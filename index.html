@@ -1,188 +1,272 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>دیده‌بان حریق استان فارس | پایش ماهواره‌ای ناسا</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سامانه دیدبان حریق استان فارس</title>
 
-  <!-- Leaflet CSS -->
+  <!-- Leaflet Map CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- Google Fonts - Vazirmatn -->
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <!-- Vazirmatn Persian Font -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
 
   <style>
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Vazirmatn', sans-serif;
     }
 
-    body, html {
-      height: 100%;
-      width: 100%;
-      overflow: hidden;
+    body {
       background-color: #0f172a;
       color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
 
-    #map {
-      height: 100%;
-      width: 100%;
-      z-index: 1;
-    }
-
-    /* نوار بالا و عنوان */
-    .header-panel {
-      position: absolute;
-      top: 16px;
-      right: 16px;
+    /* هدر بالای صفحه */
+    header {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
       z-index: 1000;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 16px;
-      padding: 16px 20px;
-      max-width: 360px;
-      width: calc(100% - 32px);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
-      transition: all 0.3s ease;
+      border-bottom: 1px solid #334155;
     }
 
-    .title-row {
+    .brand-title {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 12px;
     }
 
-    .fire-badge {
-      background: linear-gradient(135deg, #ef4444, #f97316);
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
-      font-size: 20px;
+    .brand-title h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #f97316;
+      letter-spacing: -0.5px;
     }
 
-    h1 {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: #ffffff;
-      line-height: 1.4;
-    }
-
-    .subtitle {
+    .brand-title .badge {
       font-size: 0.75rem;
-      color: #94a3b8;
+      background: rgba(249, 115, 22, 0.15);
+      color: #fb923c;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(249, 115, 22, 0.3);
     }
 
-    /* کارت‌های وضعیت */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .stat-box {
-      background: rgba(30, 41, 59, 0.7);
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .stat-label {
-      font-size: 0.7rem;
-      color: #94a3b8;
-      display: block;
-      margin-bottom: 4px;
-    }
-
-    .stat-value {
-      font-size: 1.1rem;
-      font-weight: 700;
-      color: #38bdf8;
-    }
-
-    .stat-value.fire-count {
-      color: #f87171;
-    }
-
-    .status-footer {
-      margin-top: 12px;
-      font-size: 0.72rem;
-      color: #64748b;
+    /* کارت‌های آمار و زمان */
+    .header-stats {
       display: flex;
+      gap: 16px;
       align-items: center;
-      justify-content: space-between;
     }
 
-    .live-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: #22c55e;
-      margin-left: 6px;
-      animation: pulse 2s infinite;
-    }
-
-    @keyframes pulse {
-      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
-      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-    }
-
-    /* دکمه‌های کنترل نقشه */
-    .map-controls {
-      position: absolute;
-      bottom: 24px;
-      right: 16px;
-      z-index: 1000;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .control-btn {
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #f8fafc;
-      padding: 10px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-      transition: all 0.2s;
-    }
-
-    .control-btn:hover {
+    .stat-card {
       background: #1e293b;
-      border-color: #38bdf8;
+      border: 1px solid #334155;
+      padding: 6px 14px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .stat-card strong {
       color: #38bdf8;
     }
 
-    /* شخصی‌سازی پنجره بازشونده (Popup) */
+    .stat-count {
+      color: #ef4444;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    /* کانتینر نقشه */
+    #map {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: #1e293b;
+    }
+
+    /* پاپ‌آپ‌های سفارشی نقشه */
     .leaflet-popup-content-wrapper {
-      background: #0f172a !important;
+      background: #1e293b !important;
       color: #f8fafc !important;
       border-radius: 12px !important;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
-      padding: 4px;
+      border: 1px solid #475569;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+      font-family: 'Vazirmatn', sans-serif !important;
+      direction: rtl;
     }
 
     .leaflet-popup-tip {
-      background: #0f17
+      background: #1e293b !important;
+    }
+
+    .fire-popup {
+      padding: 6px 4px;
+    }
+
+    .fire-popup h4 {
+      color: #ef4444;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 4px;
+    }
+
+    .fire-popup p {
+      font-size: 0.82rem;
+      margin: 4px 0;
+      color: #cbd5e1;
+    }
+
+    .fire-popup strong {
+      color: #f8fafc;
+    }
+
+    /* انیمیشن پالس نقاط حریق */
+    .fire-pulse {
+      animation: pulse-animation 1.5s infinite;
+    }
+
+    @keyframes pulse-animation {
+      0% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+      }
+      70% {
+        box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+      }
+    }
+
+    @media (max-width: 768px) {
+      header {
+        flex-direction: column;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .header-stats {
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-title">
+      <h1>🔥 دیدبان حریق استان فارس</h1>
+      <span class="badge">داده‌های VIIRS (ناسا)</span>
+    </div>
+    <div class="header-stats">
+      <div class="stat-card">
+        <span>کانون‌های فعال:</span>
+        <span id="fireCount" class="stat-count">...</span>
+      </div>
+      <div class="stat-card">
+        <span>آخرین پایش:</span>
+        <strong id="lastUpdate">در حال بارگذاری...</strong>
+      </div>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <!-- Leaflet Map JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // تنظیم مرکز نقشه روی استان فارس
+    const map = L.map('map', {
+      center: [29.6103, 53.0],
+      zoom: 7,
+      zoomControl: false
+    });
+
+    // اضافه کردن کنترل بزرگنمایی به گوشه پایین راست
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    // افزودن لایه نقشه تاریک (CartoDB Dark Matter)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+
+    // خواندن فایل fires.json تولید شده توسط گیت‌هاب اکشنز
+    fetch('./fires.json?t=' + new Date().getTime())
+      .then(response => response.json())
+      .then(data => {
+        // ۱. به‌روزرسانی شمارش کانون‌ها
+        const fireCountEl = document.getElementById('fireCount');
+        const fires = data.fires || [];
+        fireCountEl.textContent = fires.length;
+
+        // ۲. تبدیل و نمایش زمان آخرین بروزرسانی
+        const lastUpdateEl = document.getElementById('lastUpdate');
+        if (data.updated_at_utc) {
+          try {
+            const dateObj = new Date(data.updated_at_utc);
+            lastUpdateEl.textContent = dateObj.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) + ' (' + dateObj.toLocaleDateString('fa-IR') + ')';
+          } catch(e) {
+            lastUpdateEl.textContent = data.updated_at_utc;
+          }
+        } else {
+          lastUpdateEl.textContent = 'نامشخص';
+        }
+
+        // ۳. رسم نقاط آتش روی نقشه
+        fires.forEach(fire => {
+          const lat = parseFloat(fire.latitude);
+          const lon = parseFloat(fire.longitude);
+          const frp = fire.frp ? `${fire.frp} MW` : 'نامشخص';
+          const time = fire.acq_time || '';
+          const date = fire.acq_date || '';
+
+          const marker = L.circleMarker([lat, lon], {
+            radius: 8,
+            fillColor: '#ef4444',
+            color: '#ffffff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.85,
+            className: 'fire-pulse'
+          }).addTo(map);
+
+          marker.bindPopup(`
+            <div class="fire-popup">
+              <h4>🔥 هشدار کانون حریق</h4>
+              <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
+              <p><strong>شدت حرارت (FRP):</strong> ${frp}</p>
+              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
+              <p><strong>سنسور پایش:</strong> VIIRS</p>
+            </div>
+          `);
+        });
+
+        // اگر آتش فعال وجود داشت، نقشه روی نقاط تنظیم شود
+        if (fires.length > 0) {
+          const bounds = fires.map(f => [parseFloat(f.latitude), parseFloat(f.longitude)]);
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
+        }
+      })
+      .catch(err => {
+        console.error('خطا در بارگذاری fires.json:', err);
+        document.getElementById('lastUpdate').textContent = 'خطا در ارتباط';
+        document.getElementById('fireCount').textContent = '۰';
+      });
+  </script>
+</body>
+</html>
