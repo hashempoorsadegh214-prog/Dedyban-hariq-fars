@@ -18,23 +18,24 @@
       font-family: 'Vazirmatn', sans-serif;
     }
 
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background-color: #0f172a;
       color: #f8fafc;
-      overflow: hidden;
-      height: 100vh;
       display: flex;
       flex-direction: column;
     }
 
-    /* هدر بالای صفحه */
+    /* نوار هدر بالای صفحه */
     header {
-      background: linear-gradient(135deg, #1e293b, #0f172a);
-      padding: 12px 24px;
+      background: #1e293b;
+      padding: 10px 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
       z-index: 1000;
       border-bottom: 1px solid #334155;
     }
@@ -42,21 +43,20 @@
     .brand-title {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .brand-title h1 {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 800;
       color: #f97316;
-      letter-spacing: -0.5px;
     }
 
     .brand-title .badge {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       background: rgba(249, 115, 22, 0.15);
       color: #fb923c;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 999px;
       border: 1px solid rgba(249, 115, 22, 0.3);
     }
@@ -64,19 +64,19 @@
     /* کارت‌های آمار و زمان */
     .header-stats {
       display: flex;
-      gap: 16px;
+      gap: 12px;
       align-items: center;
     }
 
     .stat-card {
-      background: #1e293b;
+      background: #0f172a;
       border: 1px solid #334155;
-      padding: 6px 14px;
-      border-radius: 10px;
+      padding: 5px 12px;
+      border-radius: 8px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 0.85rem;
+      gap: 6px;
+      font-size: 0.82rem;
     }
 
     .stat-card strong {
@@ -86,24 +86,25 @@
     .stat-count {
       color: #ef4444;
       font-weight: 700;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
     }
 
-    /* کانتینر نقشه */
+    /* فضای نقشه */
     #map {
       flex: 1;
       width: 100%;
       height: 100%;
-      background: #1e293b;
+      min-height: 400px;
+      background: #0f172a;
     }
 
-    /* پاپ‌آپ‌های سفارشی نقشه */
+    /* سفارشی‌سازی پنجره اطلاعات (Popup) */
     .leaflet-popup-content-wrapper {
       background: #1e293b !important;
       color: #f8fafc !important;
-      border-radius: 12px !important;
+      border-radius: 10px !important;
       border: 1px solid #475569;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
       font-family: 'Vazirmatn', sans-serif !important;
       direction: rtl;
     }
@@ -112,20 +113,16 @@
       background: #1e293b !important;
     }
 
-    .fire-popup {
-      padding: 6px 4px;
-    }
-
     .fire-popup h4 {
       color: #ef4444;
-      margin-bottom: 8px;
-      font-size: 0.95rem;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
       border-bottom: 1px solid #334155;
       padding-bottom: 4px;
     }
 
     .fire-popup p {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       margin: 4px 0;
       color: #cbd5e1;
     }
@@ -134,27 +131,10 @@
       color: #f8fafc;
     }
 
-    /* انیمیشن پالس نقاط حریق */
-    .fire-pulse {
-      animation: pulse-animation 1.5s infinite;
-    }
-
-    @keyframes pulse-animation {
-      0% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-      }
-      70% {
-        box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
-      }
-      100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-      }
-    }
-
     @media (max-width: 768px) {
       header {
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
         align-items: stretch;
       }
       .header-stats {
@@ -168,12 +148,12 @@
   <header>
     <div class="brand-title">
       <h1>🔥 دیدبان حریق استان فارس</h1>
-      <span class="badge">داده‌های VIIRS (ناسا)</span>
+      <span class="badge">پایش ماهواره‌ای ناسا</span>
     </div>
     <div class="header-stats">
       <div class="stat-card">
         <span>کانون‌های فعال:</span>
-        <span id="fireCount" class="stat-count">...</span>
+        <span id="fireCount" class="stat-count">0</span>
       </div>
       <div class="stat-card">
         <span>آخرین پایش:</span>
@@ -188,33 +168,42 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    // تنظیم مرکز نقشه روی استان فارس
+    // راه‌اندازی نقشه با مرکزیت استان فارس
     const map = L.map('map', {
       center: [29.6103, 53.0],
       zoom: 7,
-      zoomControl: false
+      zoomControl: true
     });
 
-    // اضافه کردن کنترل بزرگنمایی به گوشه پایین راست
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-    // افزودن لایه نقشه تاریک (CartoDB Dark Matter)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      subdomains: 'abcd',
+    // لایه استاندارد و پایدار OpenStreetMap (تضمین لود بدون تحریم و قطعی)
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
 
-    // خواندن فایل fires.json تولید شده توسط گیت‌هاب اکشنز
-    fetch('./fires.json?t=' + new Date().getTime())
-      .then(response => response.json())
-      .then(data => {
-        // ۱. به‌روزرسانی شمارش کانون‌ها
-        const fireCountEl = document.getElementById('fireCount');
-        const fires = data.fires || [];
-        fireCountEl.textContent = fires.length;
+    // لایه ماهواره‌ای گوگل برای بررسی دقیق‌تر عوارض زمین
+    const satelliteLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      attribution: '&copy; Google Maps',
+      maxZoom: 20
+    });
 
-        // ۲. تبدیل و نمایش زمان آخرین بروزرسانی
+    // کنترل سوئیچ بین نقشه معمولی و ماهواره‌ای
+    const baseMaps = {
+      "نقشه استاندارد": osmLayer,
+      "تصویر ماهواره‌ای": satelliteLayer
+    };
+    L.control.layers(baseMaps, null, { position: 'topleft' }).addTo(map);
+
+    // دریافت داده‌های آتش‌سوزی
+    fetch('./fires.json?t=' + new Date().getTime())
+      .then(response => {
+        if (!response.ok) throw new Error('فایل داده یافت نشد');
+        return response.json();
+      })
+      .then(data => {
+        const fires = data.fires || [];
+        document.getElementById('fireCount').textContent = fires.length;
+
         const lastUpdateEl = document.getElementById('lastUpdate');
         if (data.updated_at_utc) {
           try {
@@ -224,10 +213,10 @@
             lastUpdateEl.textContent = data.updated_at_utc;
           }
         } else {
-          lastUpdateEl.textContent = 'نامشخص';
+          lastUpdateEl.textContent = 'ثبت نشده';
         }
 
-        // ۳. رسم نقاط آتش روی نقشه
+        // رسم نقاط آتش در صورت وجود
         fires.forEach(fire => {
           const lat = parseFloat(fire.latitude);
           const lon = parseFloat(fire.longitude);
@@ -241,32 +230,34 @@
             color: '#ffffff',
             weight: 2,
             opacity: 1,
-            fillOpacity: 0.85,
-            className: 'fire-pulse'
+            fillOpacity: 0.85
           }).addTo(map);
 
           marker.bindPopup(`
             <div class="fire-popup">
-              <h4>🔥 هشدار کانون حریق</h4>
+              <h4>🔥 کانون فعال حریق</h4>
               <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
               <p><strong>شدت حرارت (FRP):</strong> ${frp}</p>
-              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
-              <p><strong>سنسور پایش:</strong> VIIRS</p>
+              <p><strong>زمان ثبت:</strong> ${date} ${time}</p>
+              <p><strong>منبع:</strong> VIIRS</p>
             </div>
           `);
         });
 
-        // اگر آتش فعال وجود داشت، نقشه روی نقاط تنظیم شود
         if (fires.length > 0) {
           const bounds = fires.map(f => [parseFloat(f.latitude), parseFloat(f.longitude)]);
-          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
         }
       })
       .catch(err => {
-        console.error('خطا در بارگذاری fires.json:', err);
-        document.getElementById('lastUpdate').textContent = 'خطا در ارتباط';
-        document.getElementById('fireCount').textContent = '۰';
+        console.warn('وضعیت fires.json:', err);
+        document.getElementById('lastUpdate').textContent = 'بروزرسانی اولیه';
       });
+
+    // حل مشکل عدم لود کامل ابعاد نقشه در رندرهای اولیه
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 400);
   </script>
 </body>
 </html>
