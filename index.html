@@ -99,7 +99,7 @@
     .fire-count {
       color: #f87171;
       font-weight: bold;
-      font-size: 1rem;
+      font-size: 1.1rem;
     }
 
     #map {
@@ -154,8 +154,8 @@
   <header>
     <div class="header-left">
       <div class="info-badge">
-        <span>کانون‌های حریق فارس:</span>
-        <span id="fireCount" class="fire-count">0</span>
+        <span>آخرین به‌روزرسانی:</span>
+        <strong id="updateDate">در حال پایش...</strong>
       </div>
     </div>
 
@@ -166,8 +166,8 @@
 
     <div class="header-right">
       <div class="info-badge">
-        <span>آخرین به‌روزرسانی:</span>
-        <strong id="updateDate">در حال بارگذاری...</strong>
+        <span>کانون‌های حریق فارس:</span>
+        <span id="fireCount" class="fire-count">0</span>
       </div>
     </div>
   </header>
@@ -178,13 +178,14 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
+    // تنظیم اولیه نقشه روی مختصات استان فارس
     const map = L.map('map', {
-      center: [29.6103, 53.0],
+      center: [29.6, 53.0],
       zoom: 7,
       zoomControl: true
     });
 
-    // لایه پایه ماهواره‌ای
+    // لایه ماهواره‌ای گوگل
     L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
       attribution: '&copy; Google Satellite',
       maxZoom: 20
@@ -193,85 +194,102 @@
     const firesLayerGroup = L.layerGroup().addTo(map);
     const boundaryLayerGroup = L.layerGroup().addTo(map);
 
-    // ۱. بارگذاری مرز استان فارس به صورت خط ثابت (بدون نقطه چین)
-    fetch('./fars.geojson')
-      .then(r => r.json())
-      .then(data => {
-        const lyr = L.geoJSON(data, {
-          style: {
-            color: '#dc2626',
-            weight: 3.5,
-            opacity: 1,
-            fillColor: 'transparent',
-            dashArray: null
-          }
-        }).addTo(boundaryLayerGroup);
-        try { map.fitBounds(lyr.getBounds(), { padding: [15, 15] }); } catch(e){}
-      })
-      .catch(e => console.warn('بارگذاری مرز فارس ناموفق بود:', e));
+    // تابع برای بارگذاری مرز استان فارس با پسوند json یا geojson
+    function loadFarsBoundary() {
+      const candidates = ['./fars.json', './fars.geojson'];
+      
+      const tryFetch = (index) => {
+        if (index >= candidates.length) return;
+        fetch(candidates[index] + '?t=' + new Date().getTime())
+          .then(r => {
+            if (!r.ok) throw new Error();
+            return r.json();
+          })
+          .then(geojsonData => {
+            const boundaryLayer = L.geoJSON(geojsonData, {
+              style: {
+                color: '#dc2626',      // خط قرمز ثابت
+                weight: 3.5,
+                opacity: 1,
+                fillColor: 'transparent',
+                dashArray: null        // خط ممتد و بدون نقطه‌چین
+              }
+            }).addTo(boundaryLayerGroup);
 
-    // تابع ساده برای خواندن CSV حریق
-    function parseCSV(text) {
-      const lines = text.trim().split('\n');
-      if (lines.length < 2) return [];
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-      const result = [];
-      for (let i = 1; i < lines.length; i++) {
-        const currentline = lines[i].split(',');
-        if (currentline.length === headers.length) {
-          const obj = {};
-          for (let j = 0; j < headers.length; j++) {
-            obj[headers[j]] = currentline[j].trim().replace(/"/g, '');
-          }
-          result.push(obj);
-        }
-      }
-      return result;
+            // زوم خودکار نقشه دقیقاً روی محدوده استان فارس
+            try {
+              map.fitBounds(boundaryLayer.getBounds(), { padding: [20, 20] });
+            } catch (e) {}
+          })
+          .catch(() => tryFetch(index + 1));
+      };
+
+      tryFetch(0);
     }
 
-    // ۲. بارگذاری رخدادهای حرارتی از fires.csv
-    fetch('./fires.csv?t=' + new Date().getTime())
-      .then(r => { if (!r.ok) throw new Error(); return r.text(); })
-      .then(csvText => {
-        const fires = parseCSV(csvText);
-        document.getElementById('fireCount').textContent = fires.length;
-        document.getElementById('updateDate').textContent = 'امروز';
+    loadFarsBoundary();
 
+    // بارگذاری کانون‌های حریق مستقیماً از fires.json
+    fetch('./fires.json?t=' + new Date().getTime())
+      .then(r => {
+        if (!r.ok) throw new Error('فایل یافت نشد');
+        return r.json();
+      })
+      .then(data => {
+        const fires = data.fires || [];
+        document.getElementById('fireCount').textContent = fires.length;
+
+        // تنظیم تاریخ و ساعت شمسی
+        const updateEl = document.getElementById('updateDate');
+        if (data.updated_at_utc) {
+          try {
+            const d = new Date(data.updated_at_utc);
+            const shamsiDate = d.toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+            const shamsiTime = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+            updateEl.textContent = `${shamsiDate} - ساعت ${shamsiTime}`;
+          } catch(e) {
+            updateEl.textContent = data.updated_at_utc;
+          }
+        } else {
+          updateEl.textContent = 'امروز';
+        }
+
+        // افزودن تک‌تک نقاط حریق به نقشه
         fires.forEach(f => {
-          const lat = parseFloat(f.latitude);
-          const lon = parseFloat(f.longitude);
-          
+          const lat = parseFloat(f.lat);
+          const lon = parseFloat(f.lng);
+
           if (isNaN(lat) || isNaN(lon)) return;
 
-          const frp = f.frp || f.brightness || 'نامشخص';
+          const brightness = f.brightness ? `${f.brightness}` : 'نامشخص';
           const confidence = f.confidence || 'نامشخص';
           const satellite = f.satellite || 'VIIRS';
           const time = f.acq_time || '';
           const date = f.acq_date || '';
 
           const marker = L.circleMarker([lat, lon], {
-            radius: 7,
-            fillColor: '#dc2626',
+            radius: 8,
+            fillColor: '#ef4444',
             color: '#ffffff',
             weight: 2,
             opacity: 1,
-            fillOpacity: 0.9
+            fillOpacity: 0.95
           }).addTo(firesLayerGroup);
 
           marker.bindPopup(`
             <div class="popup-box">
               <h4>🔥 کانون حریق استان فارس</h4>
               <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
-              <p><strong>توان تابشی (FRP):</strong> ${frp}</p>
-              <p><strong>اطمینان:</strong> ${confidence}</p>
-              <p><strong>سنجنده:</strong> ${satellite}</p>
-              <p><strong>تاریخ و ساعت:</strong> ${date} ${time}</p>
+              <p><strong>درخشندگی/دما:</strong> ${brightness}</p>
+              <p><strong>اطمینان پایش:</strong> ${confidence}</p>
+              <p><strong>ماهواره/سنجنده:</strong> ${satellite}</p>
+              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
             </div>
           `);
         });
       })
       .catch(err => {
-        console.warn('عدم امکان بارگذاری fires.csv:', err);
+        console.warn('خطا در دریافت fires.json:', err);
         document.getElementById('updateDate').textContent = 'خطا در دریافت داده';
       });
 
