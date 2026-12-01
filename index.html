@@ -3,133 +3,163 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>سامانه دیدبان حریق استان فارس</title>
+  <title>سامانه پایش و مدیریت داده‌های حریق استان فارس</title>
 
-  <!-- Leaflet Map CSS -->
+  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- Vazirmatn Persian Font -->
+  <!-- فونت وزیر متن و تعریف فونت تیتر -->
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
 
   <style>
+    @font-face {
+      font-family: 'BTitr';
+      src: local('B Titr'), local('BTitrBold'), url('https://cdn.jsdelivr.net/gh/fontiran/fonts/b-titr/BTitrBold.woff2') format('woff2');
+      font-weight: bold;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Vazirmatn', sans-serif;
     }
 
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0f172a;
-      color: #f8fafc;
+      background-color: #0b0f19;
+      color: #ffffff;
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
       display: flex;
       flex-direction: column;
     }
 
+    /* ۱. هدر قرمز متالیک مشابه سامانه اصلی */
     header {
-      background: #1e293b;
-      padding: 10px 20px;
-      display: flex;
-      justify-content: space-between;
+      background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+      padding: 8px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.45);
+      border-bottom: 2px solid #b91c1c;
       z-index: 1000;
-      border-bottom: 1px solid #334155;
     }
 
-    .brand-title {
+    /* عنوان وسط با فونت تیتر */
+    .header-center {
+      grid-column: 2;
+      text-align: center;
+    }
+
+    .header-center h1 {
+      font-family: 'BTitr', 'Vazirmatn', sans-serif;
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .header-center p {
+      font-size: 0.75rem;
+      color: #fecaca;
+      margin-top: 2px;
+    }
+
+    /* بخش آمار و تاریخ در گوشه‌ها */
+    .header-left {
+      grid-column: 1;
       display: flex;
-      align-items: center;
       gap: 10px;
-    }
-
-    .brand-title h1 {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: #f97316;
-    }
-
-    .brand-title .badge {
-      font-size: 0.72rem;
-      background: rgba(249, 115, 22, 0.15);
-      color: #fb923c;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid rgba(249, 115, 22, 0.3);
-    }
-
-    .header-stats {
-      display: flex;
-      gap: 12px;
       align-items: center;
+      justify-content: flex-start;
     }
 
-    .stat-card {
-      background: #0f172a;
-      border: 1px solid #334155;
-      padding: 5px 12px;
-      border-radius: 8px;
+    .header-right {
+      grid-column: 3;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .info-badge {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.82rem;
     }
 
-    .stat-card strong {
-      color: #38bdf8;
+    .info-badge strong {
+      color: #fef08a;
     }
 
-    .stat-count {
-      color: #ef4444;
-      font-weight: 700;
-      font-size: 1.05rem;
+    .fire-count {
+      color: #f87171;
+      font-weight: bold;
+      font-size: 1rem;
     }
 
+    /* نقشه */
     #map {
       flex: 1;
       width: 100%;
       height: 100%;
-      background: #0f172a;
+      background: #111827;
     }
 
+    /* پنجره اطلاعات (Popup) */
     .leaflet-popup-content-wrapper {
-      background: #1e293b !important;
-      color: #f8fafc !important;
-      border-radius: 10px !important;
-      border: 1px solid #475569;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
+      background: #1f2937 !important;
+      color: #ffffff !important;
+      border-radius: 8px !important;
+      border: 1px solid #4b5563;
       font-family: 'Vazirmatn', sans-serif !important;
       direction: rtl;
     }
 
     .leaflet-popup-tip {
-      background: #1e293b !important;
+      background: #1f2937 !important;
     }
 
-    .popup-content h4 {
-      color: #f97316;
+    .popup-box h4 {
+      font-family: 'BTitr', sans-serif;
+      font-size: 0.95rem;
+      color: #ef4444;
+      border-bottom: 1px solid #374151;
+      padding-bottom: 5px;
       margin-bottom: 6px;
-      font-size: 0.92rem;
-      border-bottom: 1px solid #334155;
-      padding-bottom: 4px;
     }
 
-    .popup-content p {
-      font-size: 0.8rem;
+    .popup-box p {
+      font-size: 0.82rem;
       margin: 4px 0;
-      color: #cbd5e1;
+      color: #d1d5db;
     }
 
-    @media (max-width: 768px) {
+    /* کنترل لایه‌ها */
+    .leaflet-control-layers {
+      background: #1e293b !important;
+      color: #f8fafc !important;
+      border: 1px solid #475569 !important;
+      border-radius: 8px !important;
+      font-family: 'Vazirmatn', sans-serif !important;
+      padding: 8px 12px !important;
+    }
+
+    @media (max-width: 900px) {
       header {
+        display: flex;
         flex-direction: column;
         gap: 6px;
-        align-items: stretch;
       }
-      .header-stats {
-        justify-content: space-between;
+      .header-center h1 {
+        font-size: 1.1rem;
       }
     }
   </style>
@@ -137,170 +167,190 @@
 <body>
 
   <header>
-    <div class="brand-title">
-      <h1>🔥 دیدبان حریق استان فارس</h1>
-      <span class="badge">پایش ماهواره‌ای ناسا</span>
-    </div>
-    <div class="header-stats">
-      <div class="stat-card">
-        <span>کانون‌های فعال:</span>
-        <span id="fireCount" class="stat-count">0</span>
+    <div class="header-left">
+      <div class="info-badge">
+        <span>کانون‌های شناسایی‌شده:</span>
+        <span id="fireCount" class="fire-count">0</span>
       </div>
-      <div class="stat-card">
-        <span>آخرین پایش:</span>
-        <strong id="lastUpdate">در حال بارگذاری...</strong>
+    </div>
+
+    <div class="header-center">
+      <h1>سامانه پایش و مدیریت داده‌های حریق</h1>
+      <p>پایش برخط حریق استان فارس با استفاده از داده‌های سنجش از دور</p>
+    </div>
+
+    <div class="header-right">
+      <div class="info-badge">
+        <span>آخرین به‌روزرسانی:</span>
+        <strong id="updateDate">در حال پایش...</strong>
       </div>
     </div>
   </header>
 
   <div id="map"></div>
 
-  <!-- Leaflet Map JS -->
+  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
+    // ۱. ایجاد نقشه
     const map = L.map('map', {
       center: [29.6103, 53.0],
       zoom: 7,
       zoomControl: true
     });
 
-    // لایه نقشه استاندارد و ماهواره‌ای
-    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19
+    // لایه‌های نقشه پایه
+    const googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      attribution: '&copy; Google Satellite',
+      maxZoom: 20
     }).addTo(map);
 
-    const satelliteLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-      attribution: '&copy; Google Maps',
-      maxZoom: 20
+    const osmMap = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19
     });
 
+    // گروه‌های لایه‌ای
     const firesLayerGroup = L.layerGroup().addTo(map);
     const boundaryLayerGroup = L.layerGroup().addTo(map);
     const protectedLayerGroup = L.layerGroup().addTo(map);
     const huntingLayerGroup = L.layerGroup().addTo(map);
 
-    // ۱. بارگذاری مرز استان با نام فایلی که در گیت‌هاب دارید (fars.json)
+    // ۲. بارگذاری مرز استان فارس (خط قرمز پیوسته و یکنواخت)
     fetch('./fars.json')
-      .then(res => res.json())
+      .then(r => r.json())
       .then(data => {
-        const layer = L.geoJSON(data, {
+        const lyr = L.geoJSON(data, {
           style: {
-            color: '#dc2626',      // خط قرمز مشابه سایت اصلی
+            color: '#dc2626',      // قرمز پررنگ
             weight: 3.5,
+            opacity: 1,
             fillColor: 'transparent',
-            opacity: 0.95
+            dashArray: null        // کاملاً پیوسته (بدون نقطه‌چین)
           }
         }).addTo(boundaryLayerGroup);
-
-        // نقشه را دقیقاً روی استان فارس زوم و تنظیم می‌کند
-        try {
-          map.fitBounds(layer.getBounds(), { padding: [20, 20] });
-        } catch(e) {}
+        try { map.fitBounds(lyr.getBounds(), { padding: [15, 15] }); } catch(e){}
       })
-      .catch(err => console.error('خطا در بارگذاری fars.json:', err));
+      .catch(e => console.warn('بارگذاری fars.json ناموفق بود:', e));
 
-    // ۲. بارگذاری مناطق حفاظت‌شده (protected_areas.geojson)
-    fetch('./protected_areas.geojson')
-      .then(res => res.json())
-      .then(data => {
-        L.geoJSON(data, {
-          style: {
-            color: '#16a34a',
-            weight: 2,
-            fillColor: '#22c55e',
-            fillOpacity: 0.2
-          },
-          onEachFeature: (feature, layer) => {
-            const name = feature.properties ? (feature.properties.name || feature.properties.NAME || 'منطقه حفاظت‌شده') : 'منطقه حفاظت‌شده';
-            layer.bindPopup(`<div class="popup-content"><h4>🌿 ${name}</h4><p>منطقه حفاظت‌شده محیط زیست</p></div>`);
-          }
-        }).addTo(protectedLayerGroup);
-      })
-      .catch(err => console.error('خطا در بارگذاری protected_areas.geojson:', err));
+    // ۳. بارگذاری مناطق حفاظت‌شده (خط سبز پیوسته و یکنواخت)
+    // ابتدا protected_areas.json و در صورت نیافتن protected_areas.geojson را امتحان می‌کند
+    function fetchGeo(url1, url2, callback) {
+      fetch(url1)
+        .then(r => { if(!r.ok) throw new Error(); return r.json(); })
+        .then(data => callback(data))
+        .catch(() => {
+          fetch(url2)
+            .then(r => r.json())
+            .then(data => callback(data))
+            .catch(err => console.warn('خطا در بارگذاری لایه:', err));
+        });
+    }
 
-    // ۳. بارگذاری مناطق شکارممنوع با نام فایلی که در گیت‌هاب دارید (hunting_banned.json)
-    fetch('./hunting_banned.json')
-      .then(res => res.json())
-      .then(data => {
-        L.geoJSON(data, {
-          style: {
-            color: '#ca8a04',
-            weight: 1.5,
-            dashArray: '5, 5',
-            fillColor: '#eab308',
-            fillOpacity: 0.15
-          },
-          onEachFeature: (feature, layer) => {
-            const name = feature.properties ? (feature.properties.name || feature.properties.NAME || 'منطقه شکار ممنوع') : 'منطقه شکار ممنوع';
-            layer.bindPopup(`<div class="popup-content"><h4>⚠️ ${name}</h4><p>محدوده شکار ممنوع</p></div>`);
-          }
-        }).addTo(huntingLayerGroup);
-      })
-      .catch(err => console.error('خطا در بارگذاری hunting_banned.json:', err));
+    fetchGeo('./protected_areas.json', './protected_areas.geojson', (data) => {
+      L.geoJSON(data, {
+        style: {
+          color: '#16a34a',        // سبز پررنگ
+          weight: 2,
+          opacity: 0.9,
+          fillColor: '#22c55e',
+          fillOpacity: 0.25,
+          dashArray: null          // خط پیوسته
+        },
+        onEachFeature: (feature, layer) => {
+          const props = feature.properties || {};
+          const name = props.name || props.NAME || props.Name || 'منطقه حفاظت‌شده';
+          layer.bindPopup(`<div class="popup-box"><h4>🌿 ${name}</h4><p>منطقه تحت مدیریت و حفاظت‌شده محیط‌زیست</p></div>`);
+        }
+      }).addTo(protectedLayerGroup);
+    });
 
-    // کنترل لایه‌ها
+    // ۴. بارگذاری مناطق شکارممنوع (خط زرد/نارنجی پیوسته و یکنواخت)
+    fetchGeo('./hunting_banned.json', './hunting_banned.geojson', (data) => {
+      L.geoJSON(data, {
+        style: {
+          color: '#d97706',        // رنگ کهربایی / نارنجی پیوسته
+          weight: 2,
+          opacity: 0.9,
+          fillColor: '#f59e0b',
+          fillOpacity: 0.2,
+          dashArray: null          // خط پیوسته
+        },
+        onEachFeature: (feature, layer) => {
+          const props = feature.properties || {};
+          const name = props.name || props.NAME || props.Name || 'منطقه شکار ممنوع';
+          layer.bindPopup(`<div class="popup-box"><h4>⚠️ ${name}</h4><p>محدوده شکار ممنوع</p></div>`);
+        }
+      }).addTo(huntingLayerGroup);
+    });
+
+    // ۵. منوی لایه‌ها
     const baseMaps = {
-      "نقشه استاندارد": osmLayer,
-      "تصویر ماهواره‌ای": satelliteLayer
+      "تصویر ماهواره‌ای": googleSat,
+      "نقشه استاندارد": osmMap
     };
-
     const overlayMaps = {
       "🔥 کانون‌های حریق": firesLayerGroup,
-      "🛡️ مرز استان فارس": boundaryLayerGroup,
+      "⭕ مرز استان فارس": boundaryLayerGroup,
       "🌿 مناطق حفاظت‌شده": protectedLayerGroup,
       "⚠️ مناطق شکارممنوع": huntingLayerGroup
     };
-
     L.control.layers(baseMaps, overlayMaps, { position: 'topleft', collapsed: false }).addTo(map);
 
-    // ۴. بارگذاری داده‌های آتش‌سوزی
+    // ۶. بارگذاری نقاط حریق و تاریخ بروزرسانی شمسی
     fetch('./fires.json?t=' + new Date().getTime())
-      .then(res => res.json())
+      .then(r => r.json())
       .then(data => {
         const fires = data.fires || [];
         document.getElementById('fireCount').textContent = fires.length;
 
-        const lastUpdateEl = document.getElementById('lastUpdate');
+        // تاریخ بروزرسانی دقیق شمسی
+        const updateEl = document.getElementById('updateDate');
         if (data.updated_at_utc) {
           try {
-            const dateObj = new Date(data.updated_at_utc);
-            lastUpdateEl.textContent = dateObj.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+            const d = new Date(data.updated_at_utc);
+            const shamsiDate = d.toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+            const shamsiTime = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+            updateEl.textContent = `${shamsiDate} - ساعت ${shamsiTime}`;
           } catch(e) {
-            lastUpdateEl.textContent = data.updated_at_utc;
+            updateEl.textContent = data.updated_at_utc;
           }
+        } else {
+          updateEl.textContent = 'امروز';
         }
 
-        fires.forEach(fire => {
-          const lat = parseFloat(fire.latitude);
-          const lon = parseFloat(fire.longitude);
-          const frp = fire.frp ? `${fire.frp} MW` : 'نامشخص';
-          const time = fire.acq_time || '';
-          const date = fire.acq_date || '';
+        // رسم نقاط حریق
+        fires.forEach(f => {
+          const lat = parseFloat(f.latitude);
+          const lon = parseFloat(f.longitude);
+          const frp = f.frp ? `${f.frp} MW` : 'نامشخص';
+          const time = f.acq_time || '';
+          const date = f.acq_date || '';
 
           const marker = L.circleMarker([lat, lon], {
             radius: 8,
-            fillColor: '#ef4444',
+            fillColor: '#dc2626',
             color: '#ffffff',
             weight: 2,
             opacity: 1,
-            fillOpacity: 0.9
+            fillOpacity: 0.95
           }).addTo(firesLayerGroup);
 
           marker.bindPopup(`
-            <div class="popup-content">
-              <h4>🔥 کانون فعال حریق</h4>
+            <div class="popup-box">
+              <h4>🔥 حریق استان فارس</h4>
               <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
-              <p><strong>شدت تابش حرارتی (FRP):</strong> ${frp}</p>
-              <p><strong>تاریخ و زمان:</strong> ${date} ${time}</p>
-              <p><strong>سنجنده:</strong> VIIRS</p>
+              <p><strong>شدت حرارت (FRP):</strong> ${frp}</p>
+              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
+              <p><strong>وضعیت:</strong> فعال</p>
             </div>
           `);
         });
       })
       .catch(err => {
-        console.warn('داده fires.json خوانده نشد:', err);
+        console.warn('عدم امکان بارگذاری fires.json:', err);
+        document.getElementById('updateDate').textContent = 'بروزرسانی اولیه';
       });
 
     setTimeout(() => { map.invalidateSize(); }, 400);
