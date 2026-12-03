@@ -167,7 +167,7 @@
     <div class="header-right">
       <div class="info-badge">
         <span>کانون‌های حریق فارس:</span>
-        <span id="fireCount" class="fire-count">0</span>
+        <span id="fireCount" class="fire-count">۰</span>
       </div>
     </div>
   </header>
@@ -180,7 +180,7 @@
   <script>
     const map = L.map('map', {
       zoomControl: true
-    });
+    }).setView([29.5, 53.0], 7);
 
     // لایه ماهواره‌ای گوگل
     L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
@@ -188,34 +188,85 @@
       maxZoom: 20
     }).addTo(map);
 
-    const firesLayerGroup = L.layerGroup().addTo(map);
     const boundaryLayerGroup = L.layerGroup().addTo(map);
+    const firesLayerGroup = L.layerGroup().addTo(map);
 
-    // بارگذاری مرز استان فارس با بیشترین دقت و زوم کامل تمام‌صفحه روی استان
+    // تابع تبدیل ارقام انگلیسی به فارسی
+    function toPersianDigits(val) {
+      if (val === null || val === undefined) return '';
+      return val.toString().replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    }
+
+    // استخراج و قالب‌بندی تاریخ و ساعت شمسی
+    function getFireJalaliDateTime(fire) {
+      // ۱. اگر فیلدهای شمسی در فایل ذخیره شده باشند (از migrate_jalali_archive یا update_fires جدید)
+      if (fire.local_date_jalali && fire.local_time_jalali) {
+        return `${toPersianDigits(fire.local_date_jalali)} - ساعت ${toPersianDigits(fire.local_time_jalali)}`;
+      }
+      if (fire.local_datetime_jalali) {
+        return toPersianDigits(fire.local_datetime_jalali);
+      }
+      if (fire.date_jalali) {
+        let t = fire.acq_datetime_local ? fire.acq_datetime_local.substring(11, 16) : '';
+        return t ? `${toPersianDigits(fire.date_jalali)} - ساعت ${toPersianDigits(t)}` : toPersianDigits(fire.date_jalali);
+      }
+
+      // ۲. در صورت نبود فیلد آماده: تبدیل برخط زمان محلی ایران به تقویم شمسی رسمی
+      try {
+        let isoStr = fire.acq_datetime_local || fire.acq_datetime_utc;
+        if (!isoStr && fire.acq_date) {
+          let t = fire.acq_time ? fire.acq_time.toString().padStart(4, '0') : '0000';
+          isoStr = `${fire.acq_date}T${t.slice(0, 2)}:${t.slice(2, 4)}:00Z`;
+        }
+        if (isoStr) {
+          const d = new Date(isoStr);
+          if (!isNaN(d.getTime())) {
+            const parts = new Intl.DateTimeFormat('fa-IR', {
+              timeZone: 'Asia/Tehran',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hourCycle: 'h23'
+            }).formatToParts(d);
+            let p = {};
+            parts.forEach(x => p[x.type] = x.value);
+            return `${p.year}/${p.month}/${p.day} - ساعت ${p.hour}:${p.minute}`;
+          }
+        }
+      } catch (e) {}
+
+      // حالت رزرو (fallback)
+      return toPersianDigits(`${fire.acq_date || ''} ${fire.acq_time || ''}`);
+    }
+
+    // بارگذاری مرز استان فارس
     function loadFarsBoundary() {
-      const candidates = ['./fars.json', './fars.geojson'];
+      const candidates = ['./fars.json', './fars.geojson', 'fars.json', 'data/fars.json'];
       
       const tryFetch = (index) => {
         if (index >= candidates.length) return;
-        fetch(candidates[index] + '?t=' + new Date().getTime())
+        fetch(candidates[index] + '?t=' + Date.now())
           .then(r => {
             if (!r.ok) throw new Error();
             return r.json();
           })
           .then(geojsonData => {
+            boundaryLayerGroup.clearLayers();
             const boundaryLayer = L.geoJSON(geojsonData, {
               style: {
-                color: '#dc2626',      // خط قرمز ثابت
+                color: '#dc2626',      // خط ممتد قرمز
                 weight: 3.5,
                 opacity: 1,
                 fillColor: 'transparent',
-                dashArray: null        // خط ممتد
+                dashArray: null
               }
             }).addTo(boundaryLayerGroup);
 
-            // زوم کاملاً فیت و خودکار روی کل مرز استان فارس بدون فاصله اضافی
+            // زوم فیت دقیق بر کل استان فارس
             try {
-              map.fitBounds(boundaryLayer.getBounds(), { padding: [5, 5] });
+              map.fitBounds(boundaryLayer.getBounds(), { padding: [10, 10] });
             } catch (e) {}
           })
           .catch(() => tryFetch(index + 1));
@@ -226,59 +277,85 @@
 
     loadFarsBoundary();
 
-    // بارگذاری کانون‌های حریق مستقیماً از fires.json
-    fetch('./fires.json?t=' + new Date().getTime())
+    // بارگذاری کانون‌های حریق
+    fetch('./fires.json?t=' + Date.now())
       .then(r => {
         if (!r.ok) throw new Error();
         return r.json();
       })
       .then(data => {
-        const fires = data.fires || [];
-        document.getElementById('fireCount').textContent = fires.length;
-
         const updateEl = document.getElementById('updateDate');
-        if (data.updated_at_utc) {
+        const countEl = document.getElementById('fireCount');
+
+        // ۱. نمایش زمان آخرین به‌روزرسانی در هدر
+        const lastIso = data.updated_at_local || data.updated_at_utc || data.updated_at;
+        if (lastIso) {
           try {
-            const d = new Date(data.updated_at_utc);
-            const shamsiDate = d.toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
-            const shamsiTime = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-            updateEl.textContent = `${shamsiDate} - ساعت ${shamsiTime}`;
+            const d = new Date(lastIso);
+            const formatted = new Intl.DateTimeFormat('fa-IR', {
+              timeZone: 'Asia/Tehran',
+              day: '2-digit',
+              month: 'long',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hourCycle: 'h23'
+            }).format(d);
+            updateEl.textContent = formatted;
           } catch(e) {
-            updateEl.textContent = data.updated_at_utc;
+            updateEl.textContent = toPersianDigits(lastIso);
           }
         } else {
           updateEl.textContent = 'امروز';
         }
 
+        // ۲. نمایش شمارش کانون‌ها با ارقام فارسی
+        const fires = data.fires || [];
+        countEl.textContent = toPersianDigits(data.total_count ?? fires.length);
+
+        firesLayerGroup.clearLayers();
+
+        // ۳. رسم کانون‌ها و پاپ‌آپ شمسی
         fires.forEach(f => {
           const lat = parseFloat(f.lat);
           const lon = parseFloat(f.lng);
-
           if (isNaN(lat) || isNaN(lon)) return;
 
-          const brightness = f.brightness ? `${f.brightness}` : 'نامشخص';
-          const confidence = f.confidence || 'نامشخص';
-          const satellite = f.satellite || 'VIIRS';
-          const time = f.acq_time || '';
-          const date = f.acq_date || '';
+          const latFa = toPersianDigits(lat.toFixed(4));
+          const lonFa = toPersianDigits(lon.toFixed(4));
+          const brightnessFa = f.brightness ? `${toPersianDigits(f.brightness)} کلوین` : 'نامشخص';
+          
+          let confFa = 'عادی';
+          if (f.confidence === 'h') confFa = 'بالا (High)';
+          else if (f.confidence === 'l') confFa = 'پایین (Low)';
+          else if (f.confidence === 'n') confFa = 'عادی (Nominal)';
+          else if (f.confidence) confFa = toPersianDigits(f.confidence);
+
+          const frpFa = (f.frp !== null && f.frp !== undefined && f.frp !== '') 
+                        ? `${toPersianDigits(f.frp)} MW` 
+                        : '—';
+
+          const satellite = f.satellite || f.source || 'VIIRS';
+          const jalaliDateTime = getFireJalaliDateTime(f);
 
           const marker = L.circleMarker([lat, lon], {
-            radius: 8,
+            radius: 7.5,
             fillColor: '#ef4444',
             color: '#ffffff',
-            weight: 2,
+            weight: 1.5,
             opacity: 1,
             fillOpacity: 0.95
           }).addTo(firesLayerGroup);
 
           marker.bindPopup(`
-            <div class="popup-box">
+            <div class="popup-box" style="direction: rtl; text-align: right;">
               <h4>🔥 کانون حریق استان فارس</h4>
-              <p><strong>مختصات:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
-              <p><strong>درخشندگی/دما:</strong> ${brightness}</p>
-              <p><strong>اطمینان پایش:</strong> ${confidence}</p>
+              <p><strong>مختصات:</strong> ${latFa} , ${lonFa}</p>
+              <p><strong>درخشندگی/دما:</strong> ${brightnessFa}</p>
+              <p><strong>شدت تابش (FRP):</strong> ${frpFa}</p>
+              <p><strong>اطمینان پایش:</strong> ${confFa}</p>
               <p><strong>ماهواره/سنجنده:</strong> ${satellite}</p>
-              <p><strong>تاریخ و ساعت ثبت:</strong> ${date} ${time}</p>
+              <p><strong>تاریخ و ساعت ثبت:</strong> <span style="color: #fef08a; font-weight: bold;">${jalaliDateTime}</span></p>
             </div>
           `);
         });
