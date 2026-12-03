@@ -42,7 +42,7 @@ SOURCES = [
 
 API_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
 
-LOOKBACK_DAYS = 1
+LOOKBACK_DAYS = 10
 REQUEST_TIMEOUT = 60
 
 REQUIRED_COLUMNS = {"latitude", "longitude"}
