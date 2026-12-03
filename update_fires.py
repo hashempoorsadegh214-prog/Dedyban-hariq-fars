@@ -1,68 +1,96 @@
-import os
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+"""
+دریافت کانون‌های حرارتی VIIRS برای استان فارس
+- محدوده مستطیلی درخواست FIRMS به‌صورت خودکار از fars.json خوانده می‌شود.
+- پس از دریافت، هر نقطه با هندسه دقیق استان فارس کنترل می‌شود.
+- در صورت خطای هر منبع، fires.json قبلی حفظ می‌شود.
+- خروجی فقط پس از اعتبارسنجی کامل، به‌صورت اتمیک جایگزین می‌شود.
+"""
+
+import csv
 import io
 import json
-import requests
-import pandas as pd
+import math
+import os
+import sys
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 
-# محدوده تقریبی استان فارس (غرب، جنوب، شرق، شمال)
-FARS_BBOX = "50.0,27.0,56.0,31.8"
+import requests
 
-# کلید FIRMS از متغیرهای محرمانه گیت‌هاب خوانده می‌شود
+
+BASE_DIR = Path(__file__).resolve().parent
+BOUNDARY_FILE = BASE_DIR / "fars.json"
+OUTPUT_FILE = BASE_DIR / "fires.json"
+
 MAP_KEY = os.environ.get("FIRMS_MAP_KEY", "").strip()
 
-# منابع داده: ۳ ماهواره‌ی فعال VIIRS با تفکیک ۳۷۵ متری
 SOURCES = [
     "VIIRS_NOAA20_NRT",
     "VIIRS_NOAA21_NRT",
-    "VIIRS_SNPP_NRT"
+    "VIIRS_SNPP_NRT",
 ]
 
-def fetch_viirs_data():
-    if not MAP_KEY:
-        print("Error: FIRMS_MAP_KEY is not set!")
-        return []
+API_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
+LOOKBACK_DAYS = 1
+REQUEST_TIMEOUT = 60
 
-    all_fires = []
-    
-    for src in SOURCES:
-        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{src}/{FARS_BBOX}/1"
-        try:
-            print(f"Fetching from {src}...")
-            resp = requests.get(url, timeout=30)
-            if resp.status_code == 200 and "latitude" in resp.text:
-                df = pd.read_csv(io.StringIO(resp.text))
-                # فیلتر یا ساده‌سازی ستون‌های مورد نیاز
-                for _, row in df.iterrows():
-                    all_fires.append({
-                        "lat": round(float(row["latitude"]), 4),
-                        "lng": round(float(row["longitude"]), 4),
-                        "brightness": float(row.get("bright_ti4", 0)),
-                        "confidence": str(row.get("confidence", "nominal")),
-                        "acq_date": str(row.get("acq_date", "")),
-                        "acq_time": str(row.get("acq_time", "")).zfill(4),
-                        "satellite": src.split("_")[1]
-                    })
-            else:
-                print(f"No data or error from {src}: Status {resp.status_code}")
-        except Exception as e:
-            print(f"Request failed for {src}: {e}")
+REQUIRED_COLUMNS = {"latitude", "longitude"}
 
-    return all_fires
 
-def main():
-    fires = fetch_viirs_data()
-    print(f"Total fire points detected in Fars: {len(fires)}")
-    
-    data_payload = {
-        "updated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "total_count": len(fires),
-        "fires": fires
-    }
-    
-    with open("fires.json", "w", encoding="utf-8") as f:
-        json.dump(data_payload, f, ensure_ascii=False, indent=2)
-    print("fires.json successfully generated.")
+def load_fars_geometry():
+    """بارگذاری هندسه استان از فایل GeoJSON موجود در مخزن."""
+    if not BOUNDARY_FILE.is_file():
+        raise RuntimeError(f"فایل مرز استان پیدا نشد: {BOUNDARY_FILE.name}")
 
-if __name__ == "__main__":
-    main()
+    try:
+        with BOUNDARY_FILE.open("r", encoding="utf-8") as file:
+            geojson = json.load(file)
+    except Exception as exc:
+        raise RuntimeError(f"خواندن {BOUNDARY_FILE.name} ناموفق بود: {exc}") from exc
+
+    geometries = []
+
+    def collect_geometry(obj):
+        if not isinstance(obj, dict):
+            return
+
+        obj_type = obj.get("type")
+
+        if obj_type == "FeatureCollection":
+            for feature in obj.get("features", []):
+                collect_geometry(feature.get("geometry", {}))
+        elif obj_type == "Feature":
+            collect_geometry(obj.get("geometry", {}))
+        elif obj_type == "GeometryCollection":
+            for geometry in obj.get("geometries", []):
+                collect_geometry(geometry)
+        elif obj_type in ("Polygon", "MultiPolygon"):
+            geometries.append(obj)
+
+    collect_geometry(geojson)
+
+    if not geometries:
+        raise RuntimeError("در fars.json هیچ هندسه Polygon یا MultiPolygon معتبری پیدا نشد.")
+
+    polygons = []
+    all_lons = []
+    all_lats = []
+
+    for geometry in geometries:
+        if geometry["type"] == "Polygon":
+            polygon_list = [geometry.get("coordinates", [])]
+        else:
+            polygon_list = geometry.get("coordinates", [])
+
+        for polygon in polygon_list:
+            if not polygon or not polygon[0]:
+                continue
+
+            rings = []
+            for ring in polygon:
+                clean_ring = []
+                for coordinate in ring:
