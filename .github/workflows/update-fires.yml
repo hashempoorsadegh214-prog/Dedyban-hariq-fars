@@ -2,12 +2,19 @@ name: Update Fars Fire Data
 
 on:
   schedule:
-    # اجرا هر ۳ ساعت یک‌بار
-    - cron: '0 */3 * * *'
+    # اجرا هر ۳ ساعت یک‌بار (در دقیقه ۱۷ هر دوره تا در ترافیک دقیقه صفر معطل نشود)
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
+# مجوزهای لازم برای نوشتن در مخزن و انتشار خودکار در Pages
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fars-fire-pipeline
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -15,14 +22,19 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
       - name: Fetch Fires from VIIRS
         env:
@@ -33,5 +45,29 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          
           git add fires.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update fire data" && git push)
+          
+          # بررسی اینکه آیا تغییری در fires.json رخ داده است یا خیر
+          if git diff --cached --quiet; then
+            echo "No new fire data found. Everything is up to date."
+          else
+            git commit -m "Auto update fire data [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
+      # --------------------------------------------------
+      # انتشار خودکار سایت در GitHub Pages
+      # --------------------------------------------------
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
