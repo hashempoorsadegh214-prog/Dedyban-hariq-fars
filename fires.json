@@ -1,51 +1,51 @@
 {
-  "updated_at_utc": "2026-12-03T18:10:47Z",
-  "updated_at_local": "2026-12-03T21:40:47+03:30",
+  "updated_at_utc": "2026-12-03T18:15:26Z",
+  "updated_at_local": "2026-12-03T21:45:26+03:30",
   "timezone": "Asia/Tehran",
   "window_start_local": "2026-11-24",
   "window_end_local": "2026-12-03",
   "archive_days": 30,
-  "archive_backfill_completed": false,
-  "collection_mode": "daily",
+  "archive_backfill_completed": true,
+  "collection_mode": "backfill",
   "total_count": 2019,
   "source_status": {
     "VIIRS_NOAA20_NRT": {
       "success": true,
-      "requests": 3,
-      "available_days": 11,
+      "requests": 7,
+      "available_days": 31,
       "unavailable_days": 0,
-      "raw": 1031,
-      "valid": 1031,
-      "inside_fars": 1001,
+      "raw": 3361,
+      "valid": 3361,
+      "inside_fars": 3338,
       "outside_fars": 0,
-      "outside_local_window": 30,
+      "outside_local_window": 23,
       "invalid_coordinates": 0,
       "invalid_datetime": 0,
       "duplicates_removed": 0,
       "products": {
         "VIIRS_NOAA20_NRT": {
-          "requests": 3,
-          "raw": 1031
+          "requests": 7,
+          "raw": 3361
         }
       }
     },
     "VIIRS_NOAA21_NRT": {
       "success": true,
-      "requests": 3,
-      "available_days": 11,
+      "requests": 7,
+      "available_days": 31,
       "unavailable_days": 0,
-      "raw": 1037,
-      "valid": 1037,
-      "inside_fars": 1018,
+      "raw": 3262,
+      "valid": 3262,
+      "inside_fars": 3234,
       "outside_fars": 0,
-      "outside_local_window": 19,
+      "outside_local_window": 28,
       "invalid_coordinates": 0,
       "invalid_datetime": 0,
       "duplicates_removed": 0,
       "products": {
         "VIIRS_NOAA21_NRT": {
-          "requests": 3,
-          "raw": 1037
+          "requests": 7,
+          "raw": 3262
         }
       }
     },
@@ -53,7 +53,7 @@
       "success": true,
       "requests": 0,
       "available_days": 0,
-      "unavailable_days": 11,
+      "unavailable_days": 31,
       "raw": 0,
       "valid": 0,
       "inside_fars": 0,
