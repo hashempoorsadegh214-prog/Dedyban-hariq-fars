@@ -133,7 +133,7 @@
 
     .popup-box p {
       font-size: 0.82rem;
-      margin: 4px 0;
+      margin: 5px 0;
       color: #d1d5db;
     }
 
@@ -182,7 +182,7 @@
       zoomControl: true
     }).setView([29.5, 53.0], 7);
 
-    // لایه ماهواره‌ای گوگل
+    // نقشه ماهواره‌ای گوگل
     L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
       attribution: '&copy; Google Satellite',
       maxZoom: 20
@@ -191,72 +191,71 @@
     const boundaryLayerGroup = L.layerGroup().addTo(map);
     const firesLayerGroup = L.layerGroup().addTo(map);
 
-    // تابع تبدیل ارقام انگلیسی به فارسی
-    function toPersianDigits(val) {
-      if (val === null || val === undefined) return '';
-      return val.toString().replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    // تابع فارسی‌ساز ارقام
+    function toFaDigits(str) {
+      if (str === null || str === undefined) return '';
+      return str.toString().replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
     }
 
-    // استخراج و قالب‌بندی تاریخ و ساعت شمسی
-    function getFireJalaliDateTime(fire) {
-      // ۱. اگر فیلدهای شمسی در فایل ذخیره شده باشند (از migrate_jalali_archive یا update_fires جدید)
+    // تابع قطعی تبدیل تاریخ و ساعت به شمسی رسمی
+    function formatToJalali(fire) {
+      // ۱. اگر فیلد شمسی آماده در رکورد وجود داشته باشد
       if (fire.local_date_jalali && fire.local_time_jalali) {
-        return `${toPersianDigits(fire.local_date_jalali)} - ساعت ${toPersianDigits(fire.local_time_jalali)}`;
+        return `${toFaDigits(fire.local_date_jalali)} - ساعت ${toFaDigits(fire.local_time_jalali)}`;
       }
       if (fire.local_datetime_jalali) {
-        return toPersianDigits(fire.local_datetime_jalali);
-      }
-      if (fire.date_jalali) {
-        let t = fire.acq_datetime_local ? fire.acq_datetime_local.substring(11, 16) : '';
-        return t ? `${toPersianDigits(fire.date_jalali)} - ساعت ${toPersianDigits(t)}` : toPersianDigits(fire.date_jalali);
+        return toFaDigits(fire.local_datetime_jalali);
       }
 
-      // ۲. در صورت نبود فیلد آماده: تبدیل برخط زمان محلی ایران به تقویم شمسی رسمی
+      // ۲. در غیر این صورت تبدیل آنی زمان میلادی به وقت رسمی ایران و تقویم شمسی
       try {
-        let isoStr = fire.acq_datetime_local || fire.acq_datetime_utc;
-        if (!isoStr && fire.acq_date) {
-          let t = fire.acq_time ? fire.acq_time.toString().padStart(4, '0') : '0000';
-          isoStr = `${fire.acq_date}T${t.slice(0, 2)}:${t.slice(2, 4)}:00Z`;
-        }
-        if (isoStr) {
-          const d = new Date(isoStr);
-          if (!isNaN(d.getTime())) {
-            const parts = new Intl.DateTimeFormat('fa-IR', {
-              timeZone: 'Asia/Tehran',
-              year: 'numeric',
-              month: '2-digit',
-              day: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-              hourCycle: 'h23'
-            }).formatToParts(d);
-            let p = {};
-            parts.forEach(x => p[x.type] = x.value);
-            return `${p.year}/${p.month}/${p.day} - ساعت ${p.hour}:${p.minute}`;
-          }
-        }
-      } catch (e) {}
+        let datePart = fire.acq_date; // مثل "2026-11-24"
+        let timePart = fire.acq_time ? fire.acq_time.toString().padStart(4, '0') : '0000'; // مثل "0926"
+        let hours = timePart.substring(0, 2);
+        let mins = timePart.substring(2, 4);
 
-      // حالت رزرو (fallback)
-      return toPersianDigits(`${fire.acq_date || ''} ${fire.acq_time || ''}`);
+        // زمان UTC ماهواره
+        const utcDate = new Date(`${datePart}T${hours}:${mins}:00Z`);
+
+        if (!isNaN(utcDate.getTime())) {
+          const formatter = new Intl.DateTimeFormat('fa-IR', {
+            timeZone: 'Asia/Tehran',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          });
+          const parts = formatter.formatToParts(utcDate);
+          let y = '', m = '', d = '', h = '', min = '';
+          parts.forEach(p => {
+            if (p.type === 'year') y = p.value;
+            if (p.type === 'month') m = p.value;
+            if (p.type === 'day') d = p.value;
+            if (p.type === 'hour') h = p.value;
+            if (p.type === 'minute') min = p.value;
+          });
+          return `${y}/${m}/${d} - ساعت ${h}:${min}`;
+        }
+      } catch (err) {}
+
+      // حالت رزرو در صورت بروز هر خطایی
+      return toFaDigits(`${fire.acq_date || ''} ${fire.acq_time || ''}`);
     }
 
-    // بارگذاری مرز استان فارس
+    // لود مرز استان فارس
     function loadFarsBoundary() {
-      const candidates = ['./fars.json', './fars.geojson', 'fars.json', 'data/fars.json'];
-      
+      const candidates = ['./fars.json', './fars.geojson', 'fars.json'];
       const tryFetch = (index) => {
         if (index >= candidates.length) return;
         fetch(candidates[index] + '?t=' + Date.now())
-          .then(r => {
-            if (!r.ok) throw new Error();
-            return r.json();
-          })
+          .then(r => r.json())
           .then(geojsonData => {
             boundaryLayerGroup.clearLayers();
             const boundaryLayer = L.geoJSON(geojsonData, {
               style: {
-                color: '#dc2626',      // خط ممتد قرمز
+                color: '#dc2626',
                 weight: 3.5,
                 opacity: 1,
                 fillColor: 'transparent',
@@ -264,79 +263,72 @@
               }
             }).addTo(boundaryLayerGroup);
 
-            // زوم فیت دقیق بر کل استان فارس
             try {
               map.fitBounds(boundaryLayer.getBounds(), { padding: [10, 10] });
             } catch (e) {}
           })
           .catch(() => tryFetch(index + 1));
       };
-
       tryFetch(0);
     }
-
     loadFarsBoundary();
 
-    // بارگذاری کانون‌های حریق
+    // بارگذاری فایل fires.json بدون کَش
     fetch('./fires.json?t=' + Date.now())
-      .then(r => {
-        if (!r.ok) throw new Error();
-        return r.json();
-      })
+      .then(r => r.json())
       .then(data => {
         const updateEl = document.getElementById('updateDate');
         const countEl = document.getElementById('fireCount');
 
-        // ۱. نمایش زمان آخرین به‌روزرسانی در هدر
-        const lastIso = data.updated_at_local || data.updated_at_utc || data.updated_at;
-        if (lastIso) {
+        // نمایش تاریخ آخرین به‌روزرسانی در هدر
+        if (data.updated_at_utc || data.updated_at_local) {
           try {
-            const d = new Date(lastIso);
-            const formatted = new Intl.DateTimeFormat('fa-IR', {
+            const rawIso = data.updated_at_local || data.updated_at_utc;
+            const d = new Date(rawIso);
+            updateEl.textContent = new Intl.DateTimeFormat('fa-IR', {
               timeZone: 'Asia/Tehran',
               day: '2-digit',
               month: 'long',
               year: 'numeric',
               hour: '2-digit',
               minute: '2-digit',
-              hourCycle: 'h23'
+              hour12: false
             }).format(d);
-            updateEl.textContent = formatted;
           } catch(e) {
-            updateEl.textContent = toPersianDigits(lastIso);
+            updateEl.textContent = toFaDigits(data.updated_at_jalali || 'امروز');
           }
         } else {
-          updateEl.textContent = 'امروز';
+          updateEl.textContent = toFaDigits(data.updated_at_jalali || 'امروز');
         }
 
-        // ۲. نمایش شمارش کانون‌ها با ارقام فارسی
         const fires = data.fires || [];
-        countEl.textContent = toPersianDigits(data.total_count ?? fires.length);
+        countEl.textContent = toFaDigits(data.total_count ?? fires.length);
 
         firesLayerGroup.clearLayers();
 
-        // ۳. رسم کانون‌ها و پاپ‌آپ شمسی
         fires.forEach(f => {
           const lat = parseFloat(f.lat);
           const lon = parseFloat(f.lng);
           if (isNaN(lat) || isNaN(lon)) return;
 
-          const latFa = toPersianDigits(lat.toFixed(4));
-          const lonFa = toPersianDigits(lon.toFixed(4));
-          const brightnessFa = f.brightness ? `${toPersianDigits(f.brightness)} کلوین` : 'نامشخص';
+          const latFa = toFaDigits(lat.toFixed(4));
+          const lonFa = toFaDigits(lon.toFixed(4));
+          const brightnessFa = f.brightness ? `${toFaDigits(f.brightness)} کلوین` : 'نامشخص';
           
           let confFa = 'عادی';
           if (f.confidence === 'h') confFa = 'بالا (High)';
           else if (f.confidence === 'l') confFa = 'پایین (Low)';
           else if (f.confidence === 'n') confFa = 'عادی (Nominal)';
-          else if (f.confidence) confFa = toPersianDigits(f.confidence);
+          else if (f.confidence) confFa = toFaDigits(f.confidence);
 
           const frpFa = (f.frp !== null && f.frp !== undefined && f.frp !== '') 
-                        ? `${toPersianDigits(f.frp)} MW` 
+                        ? `${toFaDigits(f.frp)} مگاوات` 
                         : '—';
 
           const satellite = f.satellite || f.source || 'VIIRS';
-          const jalaliDateTime = getFireJalaliDateTime(f);
+          
+          // تاریخ و زمان کاملاً شمسی و به افق تهران
+          const jalaliDateTime = formatToJalali(f);
 
           const marker = L.circleMarker([lat, lon], {
             radius: 7.5,
@@ -348,11 +340,11 @@
           }).addTo(firesLayerGroup);
 
           marker.bindPopup(`
-            <div class="popup-box" style="direction: rtl; text-align: right;">
+            <div class="popup-box">
               <h4>🔥 کانون حریق استان فارس</h4>
               <p><strong>مختصات:</strong> ${latFa} , ${lonFa}</p>
               <p><strong>درخشندگی/دما:</strong> ${brightnessFa}</p>
-              <p><strong>شدت تابش (FRP):</strong> ${frpFa}</p>
+              <p><strong>توان تابشی حریق (FRP):</strong> ${frpFa}</p>
               <p><strong>اطمینان پایش:</strong> ${confFa}</p>
               <p><strong>ماهواره/سنجنده:</strong> ${satellite}</p>
               <p><strong>تاریخ و ساعت ثبت:</strong> <span style="color: #fef08a; font-weight: bold;">${jalaliDateTime}</span></p>
@@ -361,8 +353,8 @@
         });
       })
       .catch(err => {
-        console.warn('خطا در دریافت fires.json:', err);
-        document.getElementById('updateDate').textContent = 'خطا در دریافت داده';
+        console.warn('خطا:', err);
+        document.getElementById('updateDate').textContent = 'خطا در بارگذاری';
       });
 
     setTimeout(() => { map.invalidateSize(); }, 400);
