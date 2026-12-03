@@ -1,7 +1,9 @@
 {
   "date": "2026-11-11",
+  "date_jalali": "۱۴۰۵/۰۸/۲۰",
   "timezone": "Asia/Tehran",
-  "updated_at_utc": "2026-12-03T18:15:26Z",
+  "updated_at_utc": "2026-12-03T19:14:34Z",
+  "updated_at_local": "2026-12-03T22:44:34.835322+03:30",
   "total_count": 19,
   "fires": [
     {
@@ -22,7 +24,10 @@
       "scan": 0.77,
       "track": 0.77,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۰:۴۲",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۰:۴۲"
     },
     {
       "lat": 31.62346,
@@ -42,7 +47,10 @@
       "scan": 0.4,
       "track": 0.37,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۷",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۷"
     },
     {
       "lat": 27.69004,
@@ -62,7 +70,10 @@
       "scan": 0.44,
       "track": 0.38,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.71524,
@@ -82,7 +93,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.71996,
@@ -102,7 +116,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.7235,
@@ -122,7 +139,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.74476,
@@ -142,7 +162,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.76056,
@@ -162,7 +185,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.76071,
@@ -182,7 +208,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.76118,
@@ -202,7 +231,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.76408,
@@ -222,7 +254,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.76471,
@@ -242,7 +277,10 @@
       "scan": 0.44,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.92639,
@@ -262,7 +300,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.92692,
@@ -282,7 +323,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.92993,
@@ -302,7 +346,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.93046,
@@ -322,7 +369,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 27.93052,
@@ -342,7 +392,10 @@
       "scan": 0.45,
       "track": 0.39,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 28.69164,
@@ -362,7 +415,10 @@
       "scan": 0.39,
       "track": 0.37,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۱:۳۹",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۱:۳۹"
     },
     {
       "lat": 29.25587,
@@ -382,7 +438,10 @@
       "scan": 0.36,
       "track": 0.57,
       "instrument": "VIIRS",
-      "version": "2.0NRT"
+      "version": "2.0NRT",
+      "local_date_jalali": "۱۴۰۵/۰۸/۲۰",
+      "local_time_jalali": "۰۲:۲۲",
+      "local_datetime_jalali": "۱۴۰۵/۰۸/۲۰ ۰۲:۲۲"
     }
   ]
 }
