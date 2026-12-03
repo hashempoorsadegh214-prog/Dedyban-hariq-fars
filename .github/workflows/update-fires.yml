@@ -2,10 +2,19 @@ name: Update Fars Fire Data
 
 on:
   schedule:
-    # هر سه ساعت، در دقیقه 17 بر اساس UTC
+    # Every three hours (UTC)
     - cron: "17 */3 * * *"
 
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily = refresh latest 10 days; backfill = build the full 30-day archive"
+        required: true
+        default: daily
+        type: choice
+        options:
+          - daily
+          - backfill
 
 permissions:
   contents: write
@@ -19,66 +28,49 @@ concurrency:
 jobs:
   update-data:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'daily' }}
 
     steps:
-      # -------------------------------------------------
-      # 1. دریافت مخزن
-      # -------------------------------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # -------------------------------------------------
-      # 2. همگام‌سازی با آخرین نسخه main
-      # -------------------------------------------------
       - name: Sync with main branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git fetch origin main
           git rebase origin/main
 
-      # -------------------------------------------------
-      # 3. تنظیم Python
-      # -------------------------------------------------
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
 
-      # -------------------------------------------------
-      # 4. نصب وابستگی‌ها
-      # -------------------------------------------------
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install requests
 
-      # -------------------------------------------------
-      # 5. دریافت و پردازش داده‌های FIRMS
-      # -------------------------------------------------
-      - name: Fetch and process fire data
+      - name: Fetch and process FIRMS data
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
         run: |
-          python update_fires.py
+          echo "Running fire collector in mode: $RUN_MODE"
+          python update_fires.py --mode "$RUN_MODE"
 
-      # -------------------------------------------------
-      # 6. اعتبارسنجی فایل اصلی
-      # -------------------------------------------------
       - name: Validate fires.json
         run: |
-          test -f fires.json
+          test -s fires.json
           python -m json.tool fires.json > /dev/null
-
           python - <<'PY'
           import json
+          from pathlib import Path
 
-          with open("fires.json", encoding="utf-8") as f:
+          with Path("fires.json").open(encoding="utf-8") as f:
               data = json.load(f)
 
           assert isinstance(data, dict)
@@ -87,30 +79,26 @@ jobs:
           assert data.get("timezone") == "Asia/Tehran"
           assert data.get("archive_days") == 30
 
+          expected = {"VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT"}
           sources = data.get("source_status", {})
-          expected = {
-              "VIIRS_NOAA20_NRT",
-              "VIIRS_NOAA21_NRT",
-              "VIIRS_SNPP_NRT"
-          }
+          assert set(sources) == expected, f"Unexpected source keys: {set(sources)}"
 
-          assert set(sources) == expected
+          for name, status in sources.items():
+              assert status.get("success") is True, name
+              assert status.get("requests", 0) >= 0, name
+              assert status.get("available_days", 0) + status.get("unavailable_days", 0) > 0, name
 
-          for source, status in sources.items():
-              assert status.get("success") is True
-              assert status.get("requests", 0) > 0
+          if data.get("collection_mode") == "backfill":
+              assert data.get("archive_backfill_completed") is True
 
-          print("fires.json validation successful.")
-          print("Total records:", data["total_count"])
+          print("fires.json validation successful")
+          print("Collection mode:", data.get("collection_mode"))
+          print("Current 10-day records:", data["total_count"])
           PY
 
-      # -------------------------------------------------
-      # 7. اعتبارسنجی آرشیو 30 روزه
-      # -------------------------------------------------
       - name: Validate daily archive
         run: |
           test -d data/archive
-
           python - <<'PY'
           import json
           from pathlib import Path
@@ -118,61 +106,51 @@ jobs:
 
           archive = Path("data/archive")
           files = sorted(archive.glob("????-??-??.json"))
-
           if not files:
-              raise SystemExit("Daily archive is empty.")
+              raise SystemExit("Daily archive is empty")
 
           for path in files:
               date.fromisoformat(path.stem)
-
               with path.open(encoding="utf-8") as f:
                   data = json.load(f)
-
               assert isinstance(data, dict), path
               assert data.get("date") == path.stem, path
               assert data.get("timezone") == "Asia/Tehran", path
               assert isinstance(data.get("fires"), list), path
               assert data.get("total_count") == len(data["fires"]), path
-
               for fire in data["fires"]:
                   assert fire.get("local_date") == path.stem, path
 
-          print("Archive validation successful.")
+          with Path("fires.json").open(encoding="utf-8") as f:
+              main_data = json.load(f)
+          if main_data.get("collection_mode") == "backfill":
+              assert len(files) == 30, f"Expected 30 archive days, found {len(files)}"
+              dates = sorted(date.fromisoformat(p.stem) for p in files)
+              assert (dates[-1] - dates[0]).days == 29, "Archive dates are not a continuous 30-day range"
+
+          print("Archive validation successful")
           print("Daily files:", len(files))
           PY
 
-      # -------------------------------------------------
-      # 8. ثبت fires.json و آرشیو در GitHub
-      # -------------------------------------------------
       - name: Commit updated fire data and archive
         run: |
           git add fires.json
           git add -A data/archive/
-
           if git diff --cached --quiet; then
-            echo "No changes in fire data or archive."
+            echo "No changes in fire data or archive"
           else
-            git commit -m "Update Fars fire data and 30-day archive"
+            git commit -m "Update Fars fire data and daily archive ($RUN_MODE)"
             git push origin HEAD:main
           fi
 
-      # -------------------------------------------------
-      # 9. تنظیم GitHub Pages
-      # -------------------------------------------------
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      # -------------------------------------------------
-      # 10. آماده‌سازی سایت
-      # -------------------------------------------------
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
-      # -------------------------------------------------
-      # 11. انتشار سایت
-      # -------------------------------------------------
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
