@@ -6,6 +6,7 @@
 
 - محدوده درخواست FIRMS از فایل fars.json استخراج می‌شود.
 - نقاط دریافتی با هندسه دقیق استان فارس فیلتر می‌شوند.
+- بازه ۱۰ روزه در درخواست‌های حداکثر ۵ روزه دریافت می‌شود.
 - در صورت خطای هر منبع، خروجی قبلی حفظ می‌شود.
 - فایل خروجی پس از اعتبارسنجی کامل، به‌صورت اتمیک جایگزین می‌شود.
 """
@@ -17,7 +18,7 @@ import math
 import os
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import requests
@@ -43,6 +44,8 @@ SOURCES = [
 API_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
 
 LOOKBACK_DAYS = 10
+MAX_DAYS_PER_REQUEST = 5
+
 REQUEST_TIMEOUT = 60
 
 REQUIRED_COLUMNS = {"latitude", "longitude"}
@@ -306,89 +309,203 @@ def point_in_fars(lon, lat, polygons):
 # ---------------------------------------------------------
 
 def fetch_source(source, bbox):
-    """دریافت و اعتبارسنجی CSV یک منبع ماهواره‌ای."""
+    """
+    دریافت داده یک منبع ماهواره‌ای.
 
-    url = (
-        f"{API_BASE}/"
-        f"{MAP_KEY}/"
-        f"{source}/"
-        f"{bbox}/"
-        f"{LOOKBACK_DAYS}"
-    )
+    محدودیت FIRMS:
+    حداکثر ۵ روز در هر درخواست.
 
-    print(f"[FIRMS] Requesting {source}...")
+    برای دریافت ۱۰ روز:
+    درخواست اول: ۵ روز اخیر
+    درخواست دوم: ۵ روز قبل از آن
+    """
 
-    try:
-
-        response = requests.get(
-            url,
-            timeout=REQUEST_TIMEOUT
-        )
-
-        response.raise_for_status()
-
-    except requests.RequestException as exc:
-
+    if LOOKBACK_DAYS < 1:
         raise RuntimeError(
-            f"دریافت داده از {source} ناموفق بود: {exc}"
-        ) from exc
+            "LOOKBACK_DAYS باید حداقل یک روز باشد."
+        )
 
-    content = response.text.strip()
-
-    if not content:
+    if MAX_DAYS_PER_REQUEST > 5:
         raise RuntimeError(
-            f"پاسخ {source} خالی است."
+            "حداکثر بازه مجاز هر درخواست FIRMS پنج روز است."
         )
 
-    if content.lower().startswith(
-        ("error", "invalid", "unauthorized")
-    ):
-        raise RuntimeError(
-            f"خطای API در {source}: {content[:300]}"
+    all_rows = []
+    column_map = None
+
+    today_utc = datetime.now(timezone.utc).date()
+
+    remaining_days = LOOKBACK_DAYS
+
+    # اولین درخواست، جدیدترین روزها را دریافت می‌کند.
+    first_request = True
+
+    while remaining_days > 0:
+
+        chunk_days = min(
+            MAX_DAYS_PER_REQUEST,
+            remaining_days
         )
 
-    try:
-
-        reader = csv.DictReader(
-            io.StringIO(content)
+        start_date = (
+            today_utc
+            - timedelta(days=LOOKBACK_DAYS - remaining_days)
+            - timedelta(days=chunk_days - 1)
         )
 
-        if not reader.fieldnames:
-            raise RuntimeError(
-                f"CSV منبع {source} فاقد header است."
+        if first_request:
+
+            # دریافت جدیدترین بازه بدون تعیین تاریخ
+            url = (
+                f"{API_BASE}/"
+                f"{MAP_KEY}/"
+                f"{source}/"
+                f"{bbox}/"
+                f"{chunk_days}"
             )
 
-        columns = {
-            name.strip().lower()
-            for name in reader.fieldnames
-            if name
-        }
-
-        if not REQUIRED_COLUMNS.issubset(columns):
-            raise RuntimeError(
-                f"ستون‌های latitude و longitude در {source} وجود ندارند."
+            request_description = (
+                f"latest {chunk_days} days"
             )
 
-        # نگاشت نام واقعی ستون‌ها به نام استاندارد
-        column_map = {
-            name.strip().lower(): name
-            for name in reader.fieldnames
-            if name
-        }
+        else:
 
-        rows = list(reader)
+            # دریافت بازه‌های قدیمی‌تر با تاریخ شروع مشخص
+            url = (
+                f"{API_BASE}/"
+                f"{MAP_KEY}/"
+                f"{source}/"
+                f"{bbox}/"
+                f"{chunk_days}/"
+                f"{start_date.isoformat()}"
+            )
 
-    except csv.Error as exc:
+            end_date = start_date + timedelta(
+                days=chunk_days - 1
+            )
 
-        raise RuntimeError(
-            f"خواندن CSV منبع {source} ناموفق بود: {exc}"
-        ) from exc
+            request_description = (
+                f"{start_date} to {end_date}"
+            )
+
+        print(
+            f"[FIRMS] Requesting {source}: "
+            f"{request_description}"
+        )
+
+        try:
+
+            response = requests.get(
+                url,
+                timeout=REQUEST_TIMEOUT
+            )
+
+            response.raise_for_status()
+
+        except requests.RequestException as exc:
+
+            raise RuntimeError(
+                f"دریافت داده از {source} "
+                f"برای بازه {request_description} "
+                f"ناموفق بود: {exc}"
+            ) from exc
+
+        content = response.text.strip()
+
+        if not content:
+            raise RuntimeError(
+                f"پاسخ {source} برای "
+                f"{request_description} خالی است."
+            )
+
+        if content.lower().startswith(
+            ("error", "invalid", "unauthorized")
+        ):
+            raise RuntimeError(
+                f"خطای API در {source}: {content[:300]}"
+            )
+
+        try:
+
+            reader = csv.DictReader(
+                io.StringIO(content)
+            )
+
+            if not reader.fieldnames:
+                raise RuntimeError(
+                    f"CSV منبع {source} فاقد header است."
+                )
+
+            # استانداردسازی نام ستون‌ها
+            current_columns = {
+                name.strip().lstrip("\ufeff").lower(): name
+                for name in reader.fieldnames
+                if name
+            }
+
+            if not REQUIRED_COLUMNS.issubset(
+                current_columns.keys()
+            ):
+                raise RuntimeError(
+                    f"ستون‌های latitude و longitude "
+                    f"در {source} وجود ندارند."
+                )
+
+            # نگاشت استاندارد برای همه درخواست‌ها
+            normalized_column_map = {
+                name: name
+                for name in current_columns
+            }
+
+            if column_map is None:
+
+                column_map = normalized_column_map
+
+            elif set(column_map) != set(normalized_column_map):
+
+                raise RuntimeError(
+                    f"ساختار ستون‌های CSV در درخواست‌های "
+                    f"{source} یکسان نیست."
+                )
+
+            # تبدیل نام ستون‌های CSV به نام استاندارد
+            rows = []
+
+            for raw_row in reader:
+
+                normalized_row = {}
+
+                for standard_name, original_name in current_columns.items():
+
+                    normalized_row[standard_name] = (
+                        raw_row.get(original_name, "")
+                    )
+
+                rows.append(normalized_row)
+
+        except csv.Error as exc:
+
+            raise RuntimeError(
+                f"خواندن CSV منبع {source} ناموفق بود: {exc}"
+            ) from exc
+
+        all_rows.extend(rows)
+
+        print(
+            f"[FIRMS] {source}: "
+            f"{len(rows)} records in this request"
+        )
+
+        remaining_days -= chunk_days
+        first_request = False
 
     print(
-        f"[FIRMS] {source}: {len(rows)} raw records"
+        f"[FIRMS] {source}: "
+        f"{len(all_rows)} total raw records "
+        f"for {LOOKBACK_DAYS} days"
     )
 
-    return rows, column_map
+    return all_rows, column_map
 
 
 # ---------------------------------------------------------
@@ -676,6 +793,11 @@ def main():
         )
 
     print("[FARS] Starting fire data update...")
+
+    print(
+        f"[FARS] Requested observation window: "
+        f"{LOOKBACK_DAYS} days"
+    )
 
     polygons, bbox = load_fars_geometry()
 
