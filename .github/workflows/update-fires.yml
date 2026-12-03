@@ -2,13 +2,12 @@ name: Update Fars Fire Data
 
 on:
   schedule:
-    # اجرا هر سه ساعت یک‌بار (ساعت هماهنگ جهانی)
-    - cron: "0 */3 * * *"
+    - cron: "10 */3 * * *"
 
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = refresh 10 days; backfill = rebuild 30 days; migrate = migrate archive to Jalali"
+        description: "Select collection or migration mode"
         required: true
         default: daily
         type: choice
@@ -30,16 +29,18 @@ jobs:
   update-data:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     env:
       RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'daily' }}
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Configure Git User
+      - name: Configure Git
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -54,37 +55,156 @@ jobs:
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Create runner pre-backup
+      - name: Verify required files
         run: |
-          mkdir -p /tmp/pipeline_pre_backup
-          if [ -d data/archive ]; then cp -r data/archive /tmp/pipeline_pre_backup/; fi
-          if [ -f fires.json ]; then cp fires.json /tmp/pipeline_pre_backup/; fi
+          test -s update_fires.py
+          test -s migrate_jalali_archive.py
+          test -s fars.json
+          test -d data/archive
 
-      - name: Execute Collector or Migration
+      - name: Create pre-run backup
+        run: |
+          mkdir -p /tmp/fars-fire-backup
+
+          cp -a data/archive /tmp/fars-fire-backup/ 2>/dev/null || true
+
+          if [ -f fires.json ]; then
+            cp -a fires.json /tmp/fars-fire-backup/
+          fi
+
+      - name: Execute pipeline
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
         run: |
-          echo "Running pipeline in mode: $RUN_MODE"
+          echo "Running mode: $RUN_MODE"
+
           if [ "$RUN_MODE" = "migrate" ]; then
             python migrate_jalali_archive.py
-          else
+
+          elif [ "$RUN_MODE" = "daily" ] || [ "$RUN_MODE" = "backfill" ]; then
             python update_fires.py --mode "$RUN_MODE"
+
+          else
+            echo "Invalid RUN_MODE: $RUN_MODE"
+            exit 1
           fi
 
       - name: Validate fires.json
         run: |
           test -s fires.json
           python -m json.tool fires.json > /dev/null
+
           python - <<'PY'
           import json
           from pathlib import Path
 
-          with Path("fires.json").open(encoding="utf-8") as f:
-              data = json.load(f)
+          path = Path("fires.json")
 
-          assert isinstance(data, dict), "fires.json root must be a dict"
-          assert isinstance(data.get("fires"), list), "fires key must be a list"
-          assert data.get("total_count") == len(data["fires"]), "total_count mismatch in fires.json"
-          assert data.get("timezone") == "Asia/Tehran", "Timezone must be Asia/Tehran"
-          assert data.get("archive_days") == 30, "archive_days must be 30"
+          with path.open(encoding="utf-8") as file:
+              data = json.load(file)
 
+          assert isinstance(data, dict)
+          assert isinstance(data.get("fires"), list)
+          assert data.get("total_count") == len(data["fires"])
+          assert data.get("timezone") == "Asia/Tehran"
+          assert data.get("archive_days") == 30
+
+          required_metadata = [
+              "updated_at_utc",
+              "updated_at_local",
+              "updated_at_jalali",
+              "window_start_local",
+              "window_start_jalali",
+              "window_end_local",
+              "window_end_jalali"
+          ]
+
+          for field in required_metadata:
+              assert data.get(field), f"Missing metadata: {field}"
+
+          required_fire_fields = [
+              "lat",
+              "lng",
+              "acq_datetime_utc",
+              "local_date",
+              "acq_datetime_local",
+              "local_date_jalali",
+              "local_time_jalali",
+              "local_datetime_jalali"
+          ]
+
+          for index, fire in enumerate(data["fires"]):
+              for field in required_fire_fields:
+                  assert field in fire, (
+                      f"fires.json record {index} "
+                      f"missing {field}"
+                  )
+
+          print("fires.json validation successful.")
+          PY
+
+      - name: Validate archive files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          archive = Path("data/archive")
+          files = sorted(archive.glob("????-??-??.json"))
+
+          if not files:
+              raise SystemExit("No archive files found")
+
+          for path in files:
+              with path.open(encoding="utf-8") as file:
+                  data = json.load(file)
+
+              assert isinstance(data, dict), path
+              assert data.get("date") == path.stem, path
+              assert data.get("timezone") == "Asia/Tehran", path
+              assert data.get("date_jalali"), path
+              assert isinstance(data.get("fires"), list), path
+              assert data.get("total_count") == len(data["fires"]), path
+
+              for index, fire in enumerate(data["fires"]):
+                  for field in (
+                      "lat",
+                      "lng",
+                      "acq_datetime_utc",
+                      "local_date",
+                      "local_date_jalali",
+                      "local_time_jalali",
+                      "local_datetime_jalali"
+                  ):
+                      assert field in fire, (
+                          f"{path}, record {index}: missing {field}"
+                      )
+
+          print(f"Validated {len(files)} archive files.")
+          PY
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push data
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git add fires.json data/archive
+
+          git commit -m "Update Fars fire data and Jalali archive"
+
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Pipeline summary
+        if: success()
+        run: |
+          echo "Pipeline completed successfully."
+          echo "Mode: $RUN_MODE"
+          echo "Timezone: Asia/Tehran"
+          echo "Archive retention: 30 days"
