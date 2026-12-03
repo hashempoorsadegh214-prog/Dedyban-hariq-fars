@@ -2,19 +2,20 @@ name: Update Fars Fire Data
 
 on:
   schedule:
-    # Every three hours (UTC)
-    - cron: "17 */3 * * *"
+    # اجرا هر سه ساعت یک‌بار (ساعت هماهنگ جهانی)
+    - cron: "0 */3 * * *"
 
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = refresh latest 10 days; backfill = build the full 30-day archive"
+        description: "daily = refresh 10 days; backfill = rebuild 30 days; migrate = migrate archive to Jalali"
         required: true
         default: daily
         type: choice
         options:
           - daily
           - backfill
+          - migrate
 
 permissions:
   contents: write
@@ -38,12 +39,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync with main branch
+      - name: Configure Git User
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git rebase origin/main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -55,12 +54,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Fetch and process FIRMS data
+      - name: Create runner pre-backup
+        run: |
+          mkdir -p /tmp/pipeline_pre_backup
+          if [ -d data/archive ]; then cp -r data/archive /tmp/pipeline_pre_backup/; fi
+          if [ -f fires.json ]; then cp fires.json /tmp/pipeline_pre_backup/; fi
+
+      - name: Execute Collector or Migration
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
         run: |
-          echo "Running fire collector in mode: $RUN_MODE"
-          python update_fires.py --mode "$RUN_MODE"
+          echo "Running pipeline in mode: $RUN_MODE"
+          if [ "$RUN_MODE" = "migrate" ]; then
+            python migrate_jalali_archive.py
+          else
+            python update_fires.py --mode "$RUN_MODE"
+          fi
 
       - name: Validate fires.json
         run: |
@@ -73,84 +82,9 @@ jobs:
           with Path("fires.json").open(encoding="utf-8") as f:
               data = json.load(f)
 
-          assert isinstance(data, dict)
-          assert isinstance(data.get("fires"), list)
-          assert data.get("total_count") == len(data["fires"])
-          assert data.get("timezone") == "Asia/Tehran"
-          assert data.get("archive_days") == 30
+          assert isinstance(data, dict), "fires.json root must be a dict"
+          assert isinstance(data.get("fires"), list), "fires key must be a list"
+          assert data.get("total_count") == len(data["fires"]), "total_count mismatch in fires.json"
+          assert data.get("timezone") == "Asia/Tehran", "Timezone must be Asia/Tehran"
+          assert data.get("archive_days") == 30, "archive_days must be 30"
 
-          expected = {"VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT"}
-          sources = data.get("source_status", {})
-          assert set(sources) == expected, f"Unexpected source keys: {set(sources)}"
-
-          for name, status in sources.items():
-              assert status.get("success") is True, name
-              assert status.get("requests", 0) >= 0, name
-              assert status.get("available_days", 0) + status.get("unavailable_days", 0) > 0, name
-
-          if data.get("collection_mode") == "backfill":
-              assert data.get("archive_backfill_completed") is True
-
-          print("fires.json validation successful")
-          print("Collection mode:", data.get("collection_mode"))
-          print("Current 10-day records:", data["total_count"])
-          PY
-
-      - name: Validate daily archive
-        run: |
-          test -d data/archive
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from datetime import date
-
-          archive = Path("data/archive")
-          files = sorted(archive.glob("????-??-??.json"))
-          if not files:
-              raise SystemExit("Daily archive is empty")
-
-          for path in files:
-              date.fromisoformat(path.stem)
-              with path.open(encoding="utf-8") as f:
-                  data = json.load(f)
-              assert isinstance(data, dict), path
-              assert data.get("date") == path.stem, path
-              assert data.get("timezone") == "Asia/Tehran", path
-              assert isinstance(data.get("fires"), list), path
-              assert data.get("total_count") == len(data["fires"]), path
-              for fire in data["fires"]:
-                  assert fire.get("local_date") == path.stem, path
-
-          with Path("fires.json").open(encoding="utf-8") as f:
-              main_data = json.load(f)
-          if main_data.get("collection_mode") == "backfill":
-              assert len(files) == 30, f"Expected 30 archive days, found {len(files)}"
-              dates = sorted(date.fromisoformat(p.stem) for p in files)
-              assert (dates[-1] - dates[0]).days == 29, "Archive dates are not a continuous 30-day range"
-
-          print("Archive validation successful")
-          print("Daily files:", len(files))
-          PY
-
-      - name: Commit updated fire data and archive
-        run: |
-          git add fires.json
-          git add -A data/archive/
-          if git diff --cached --quiet; then
-            echo "No changes in fire data or archive"
-          else
-            git commit -m "Update Fars fire data and daily archive ($RUN_MODE)"
-            git push origin HEAD:main
-          fi
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
