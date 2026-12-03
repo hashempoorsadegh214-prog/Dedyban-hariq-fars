@@ -1,35 +1,40 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-NASA FIRMS collector and archive manager for Fars Province fire monitoring.
 
-Features:
-  - Supports 'daily' (latest 10 Iran-local days) and 'backfill' (30 Iran-local days).
-  - Fetches VIIRS NOAA20, NOAA21, and SNPP active fire data.
-  - Geometry validation using Fars boundary (fars.json) with point-in-polygon ray-casting.
-  - Deduplication preserving map fields: lat, lng, brightness, confidence, frp, etc.
-  - Adds Tehran local dates/times and Jalali (Shamsi) fields with Persian digits.
-  - Transactional atomic file writing with safe tempfiles to prevent data loss.
+"""
+NASA FIRMS collector and archive manager for Fars Province.
+
+Modes:
+  daily:    Fetch latest 10 Iran-local days; preserve 30-day archive.
+  backfill: Rebuild latest 30 Iran-local days.
+
+All timestamps are normalized to UTC and Asia/Tehran.
+All fire records include Jalali date/time fields.
+Existing archive data is validated before it is merged.
+No files are written if any FIRMS request fails.
 """
 
 import argparse
 import csv
-import io
 import json
 import os
-import re
 import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
 import requests
+
 
 TEHRAN_TZ = ZoneInfo("Asia/Tehran")
 UTC_TZ = timezone.utc
-FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
-# محدوده جغرافیایی استان فارس جهت ارسال به API ناسا
+FA_DIGITS = str.maketrans(
+    "0123456789",
+    "۰۱۲۳۴۵۶۷۸۹"
+)
+
 FARS_BBOX = "50.0,27.0,56.0,31.8"
 
 VIIRS_SOURCES = [
@@ -38,13 +43,24 @@ VIIRS_SOURCES = [
     "VIIRS_SNPP_NRT"
 ]
 
+ARCHIVE_DIR = Path("data/archive")
+FIRES_FILE = Path("fires.json")
 
-def to_fa_digits(text: str) -> str:
-    return str(text).translate(FA_DIGITS)
+ARCHIVE_DAYS = 30
+ACTIVE_DAYS = 10
 
 
-def gregorian_to_jalali(gy: int, gm: int, gd: int):
-    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+def to_fa_digits(value):
+    return str(value).translate(FA_DIGITS)
+
+
+def gregorian_to_jalali(gy, gm, gd):
+
+    g_d_m = [
+        0, 31, 59, 90, 120, 151,
+        181, 212, 243, 273, 304, 334
+    ]
+
     if gy > 1600:
         jy = 979
         gy -= 1600
@@ -53,9 +69,20 @@ def gregorian_to_jalali(gy: int, gm: int, gd: int):
         gy -= 621
 
     gy2 = gy if gm > 2 else gy - 1
-    days = (365 * gy) + ((gy2 + 4) // 4) - ((gy2 + 100) // 100) + ((gy2 + 400) // 400) - 80 + gd + g_d_m[gm - 1]
+
+    days = (
+        365 * gy
+        + ((gy2 + 4) // 4)
+        - ((gy2 + 100) // 100)
+        + ((gy2 + 400) // 400)
+        - 80
+        + gd
+        + g_d_m[gm - 1]
+    )
+
     jy += 33 * (days // 12053)
     days %= 12053
+
     jy += 4 * (days // 1461)
     days %= 1461
 
@@ -64,364 +91,865 @@ def gregorian_to_jalali(gy: int, gm: int, gd: int):
         days = (days - 1) % 365
 
     if days < 186:
-        jm = 1 + (days // 31)
-        jd = 1 + (days % 31)
+        jm = 1 + days // 31
+        jd = 1 + days % 31
     else:
-        jm = 7 + ((days - 186) // 30)
-        jd = 1 + ((days - 186) % 30)
+        jm = 7 + (days - 186) // 30
+        jd = 1 + (days - 186) % 30
 
     return jy, jm, jd
 
 
-def format_jalali_date(gy: int, gm: int, gd: int) -> str:
-    jy, jm, jd = gregorian_to_jalali(gy, gm, gd)
-    return to_fa_digits(f"{jy:04d}/{jm:02d}/{jd:02d}")
+def jalali_date(value):
+
+    jy, jm, jd = gregorian_to_jalali(
+        value.year,
+        value.month,
+        value.day
+    )
+
+    return to_fa_digits(
+        f"{jy:04d}/{jm:02d}/{jd:02d}"
+    )
 
 
-def format_jalali_time(hour: int, minute: int) -> str:
-    return to_fa_digits(f"{hour:02d}:{minute:02d}")
+def jalali_time(value):
+
+    return to_fa_digits(
+        f"{value.hour:02d}:{value.minute:02d}"
+    )
 
 
-def sanitize_message(msg: str) -> str:
+def iso_utc(value=None):
+
+    value = value or datetime.now(UTC_TZ)
+
+    if value.tzinfo is None:
+        raise ValueError("UTC datetime must be timezone-aware")
+
+    return value.astimezone(UTC_TZ).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+
+def iso_local(value=None):
+
+    value = value or datetime.now(TEHRAN_TZ)
+
+    if value.tzinfo is None:
+        raise ValueError("Local datetime must be timezone-aware")
+
+    return value.astimezone(TEHRAN_TZ).isoformat()
+
+
+def sanitize_message(message):
+
     key = os.environ.get("FIRMS_MAP_KEY", "").strip()
+
     if key and len(key) >= 6:
-        return msg.replace(key, "[REDACTED_API_KEY]")
-    return msg
+        return str(message).replace(
+            key,
+            "[REDACTED_API_KEY]"
+        )
+
+    return str(message)
 
 
-# --- الگوریتم نقطه در چندضلعی جهت فیلتر دقیق با fars.json ---
-_FARS_POLYGONS = None
+def format_jalali_datetime(value):
+
+    return (
+        f"{jalali_date(value)} "
+        f"{jalali_time(value)}"
+    )
+
 
 def load_fars_boundary():
-    global _FARS_POLYGONS
-    if _FARS_POLYGONS is not None:
-        return _FARS_POLYGONS
 
     boundary_file = Path("fars.json")
+
     if not boundary_file.exists():
-        _FARS_POLYGONS = []
-        return _FARS_POLYGONS
+        raise FileNotFoundError(
+            "Required boundary file fars.json was not found."
+        )
 
-    polys = []
-    try:
-        with boundary_file.open("r", encoding="utf-8") as f:
-            geo = json.load(f)
-        features = geo.get("features", [])
-        for feat in features:
-            geom = feat.get("geometry", {})
-            gtype = geom.get("type")
-            coords = geom.get("coordinates", [])
-            if gtype == "Polygon":
-                polys.append(coords)
-            elif gtype == "MultiPolygon":
-                for p in coords:
-                    polys.append(p)
-    except Exception as e:
-        print(f"Warning: could not parse fars.json boundary: {e}")
-        polys = []
+    with boundary_file.open(
+        "r",
+        encoding="utf-8"
+    ) as file:
+        geo = json.load(file)
 
-    _FARS_POLYGONS = polys
-    return _FARS_POLYGONS
+    if not isinstance(geo, dict):
+        raise ValueError("Invalid GeoJSON root")
+
+    features = geo.get("features")
+
+    if not isinstance(features, list) or not features:
+        raise ValueError("fars.json has no valid features")
+
+    polygons = []
+
+    for feature in features:
+
+        geometry = feature.get("geometry") or {}
+
+        geometry_type = geometry.get("type")
+        coordinates = geometry.get("coordinates", [])
+
+        if geometry_type == "Polygon":
+            polygons.append(coordinates)
+
+        elif geometry_type == "MultiPolygon":
+            polygons.extend(coordinates)
+
+    if not polygons:
+        raise ValueError(
+            "No Polygon or MultiPolygon geometry found in fars.json"
+        )
+
+    return polygons
 
 
-def point_in_ring(lng: float, lat: float, ring: list) -> bool:
+_FARS_POLYGONS = None
+
+
+def point_in_ring(lng, lat, ring):
+
     inside = False
-    n = len(ring)
-    if n < 3:
+    count = len(ring)
+
+    if count < 3:
         return False
+
     p1x, p1y = ring[0][0], ring[0][1]
-    for i in range(1, n + 1):
-        p2x, p2y = ring[i % n][0], ring[i % n][1]
+
+    for index in range(1, count + 1):
+
+        p2x, p2y = (
+            ring[index % count][0],
+            ring[index % count][1]
+        )
+
         if min(p1y, p2y) < lat <= max(p1y, p2y):
+
             if lng <= max(p1x, p2x):
+
                 if p1y != p2y:
-                    xinters = (lat - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
+                    xinters = (
+                        (lat - p1y)
+                        * (p2x - p1x)
+                        / (p2y - p1y)
+                        + p1x
+                    )
+                else:
+                    xinters = p1x
+
                 if p1x == p2x or lng <= xinters:
                     inside = not inside
+
         p1x, p1y = p2x, p2y
+
     return inside
 
 
-def is_inside_fars(lng: float, lat: float) -> bool:
-    polygons = load_fars_boundary()
-    if not polygons:
-        # Fallback to approximate bounding box if fars.json is absent
-        return 27.0 <= lat <= 31.8 and 50.0 <= lng <= 56.0
+def is_inside_fars(lng, lat):
 
-    for poly in polygons:
-        if not poly:
+    global _FARS_POLYGONS
+
+    if _FARS_POLYGONS is None:
+        _FARS_POLYGONS = load_fars_boundary()
+
+    for polygon in _FARS_POLYGONS:
+
+        if not polygon:
             continue
-        # Outer ring
-        if point_in_ring(lng, lat, poly[0]):
-            # Holes
-            in_hole = False
-            for hole in poly[1:]:
-                if point_in_ring(lng, lat, hole):
-                    in_hole = True
-                    break
-            if not in_hole:
-                return True
+
+        if not point_in_ring(
+            lng,
+            lat,
+            polygon[0]
+        ):
+            continue
+
+        inside_hole = any(
+            point_in_ring(lng, lat, hole)
+            for hole in polygon[1:]
+        )
+
+        if not inside_hole:
+            return True
+
     return False
 
 
-def safe_atomic_save(target_path: Path, data: dict):
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_file = tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=target_path.parent,
-        prefix="tmp_fars_",
-        suffix=".json",
-        delete=False
-    )
-    try:
-        json.dump(data, temp_file, ensure_ascii=False, indent=2)
-        temp_file.flush()
-        os.fsync(temp_file.fileno())
-        temp_file.close()
-        os.replace(temp_file.name, target_path)
-    except Exception as e:
-        if os.path.exists(temp_file.name):
-            try:
-                os.remove(temp_file.name)
-            except Exception:
-                pass
-        raise e
+def parse_fire_timestamp(record):
+
+    utc_value = record.get("acq_datetime_utc")
+
+    date_value = record.get("acq_date")
+    time_value = record.get("acq_time")
+
+    from_datetime = None
+    from_fields = None
+
+    if utc_value:
+
+        raw = str(utc_value).strip()
+
+        parsed = datetime.fromisoformat(
+            raw.replace("Z", "+00:00")
+        )
+
+        if parsed.tzinfo is None:
+            raise ValueError(
+                "acq_datetime_utc must include timezone information"
+            )
+
+        from_datetime = parsed.astimezone(UTC_TZ)
+
+    if date_value and time_value:
+
+        time_text = str(time_value).strip()
+
+        if not time_text.isdigit():
+            raise ValueError("Invalid acq_time")
+
+        time_text = time_text.zfill(4)
+
+        if len(time_text) != 4:
+            raise ValueError("Invalid acq_time length")
+
+        parsed = datetime.strptime(
+            f"{date_value} {time_text}",
+            "%Y-%m-%d %H%M"
+        )
+
+        from_fields = parsed.replace(
+            tzinfo=UTC_TZ
+        )
+
+    if from_datetime is None and from_fields is None:
+        raise ValueError(
+            "Fire record has no valid acquisition timestamp"
+        )
+
+    if (
+        from_datetime is not None
+        and from_fields is not None
+        and from_datetime.replace(second=0, microsecond=0)
+        != from_fields.replace(second=0, microsecond=0)
+    ):
+        raise ValueError(
+            "acq_datetime_utc conflicts with acq_date/acq_time"
+        )
+
+    return from_datetime or from_fields
 
 
-def parse_and_enrich_fire(raw: dict) -> dict:
-    """
-    دریافت رکورد و استخراج زمان دقیق UTC و تبدیل به ساعت محلی ایران و تاریخ شمسی.
-    ساختار فیلدهای نقشه (lat, lng, ...) کاملاً حفظ می‌شود.
-    """
+def parse_and_enrich_fire(raw):
+
+    if not isinstance(raw, dict):
+        raise ValueError("Fire record must be a JSON object")
+
     item = dict(raw)
 
-    # یکسان‌سازی مختصات برای سازگاری رابط کاربری
     if "latitude" in item and "lat" not in item:
-        item["lat"] = round(float(item["latitude"]), 5)
+        item["lat"] = float(item["latitude"])
+
     if "longitude" in item and "lng" not in item:
-        item["lng"] = round(float(item["longitude"]), 5)
+        item["lng"] = float(item["longitude"])
 
     if "lat" not in item or "lng" not in item:
-        raise ValueError(f"Record lacks coordinates: {item}")
+        raise ValueError("Fire record lacks coordinates")
 
-    utc_dt = None
-    if item.get("acq_datetime_utc"):
-        raw_utc = str(item["acq_datetime_utc"]).strip()
-        if not (raw_utc.endswith("Z") or "+" in raw_utc or "-" in raw_utc[10:]):
-            raise ValueError(f"acq_datetime_utc must have timezone info: {raw_utc}")
-        iso_str = raw_utc.replace("Z", "+00:00")
-        utc_dt = datetime.fromisoformat(iso_str).astimezone(UTC_TZ)
-    elif item.get("acq_date") and item.get("acq_time"):
-        d_str = str(item["acq_date"]).strip()
-        t_str = str(item["acq_time"]).strip().zfill(4)
-        naive_dt = datetime.strptime(f"{d_str} {t_str}", "%Y-%m-%d %H%M")
-        utc_dt = naive_dt.replace(tzinfo=UTC_TZ)
-    else:
-        raise ValueError(f"Record lacks valid timestamp: {item}")
+    lat = float(item["lat"])
+    lng = float(item["lng"])
+
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise ValueError("Invalid fire coordinates")
+
+    item["lat"] = round(lat, 5)
+    item["lng"] = round(lng, 5)
+
+    utc_dt = parse_fire_timestamp(item)
 
     local_dt = utc_dt.astimezone(TEHRAN_TZ)
-    local_d_str = local_dt.strftime("%Y-%m-%d")
-    local_dt_iso = local_dt.isoformat()
 
-    j_date = format_jalali_date(local_dt.year, local_dt.month, local_dt.day)
-    j_time = format_jalali_time(local_dt.hour, local_dt.minute)
+    j_date = jalali_date(local_dt)
+    j_time = jalali_time(local_dt)
 
-    item["acq_datetime_utc"] = utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    item["local_date"] = local_d_str
-    item["acq_datetime_local"] = local_dt_iso
+    item["acq_datetime_utc"] = iso_utc(utc_dt)
+
+    item["local_date"] = local_dt.date().isoformat()
+    item["acq_datetime_local"] = local_dt.isoformat()
+
     item["local_date_jalali"] = j_date
     item["local_time_jalali"] = j_time
-    item["local_datetime_jalali"] = f"{j_date} {j_time}"
+    item["local_datetime_jalali"] = (
+        f"{j_date} {j_time}"
+    )
 
     return item
 
 
-def get_fire_dedup_key(fire: dict) -> str:
-    sat = str(fire.get("satellite", fire.get("source", "UNK")))
-    utc = str(fire.get("acq_datetime_utc", ""))
-    lat = f"{float(fire.get('lat', fire.get('latitude', 0.0))):.4f}"
-    lng = f"{float(fire.get('lng', fire.get('longitude', 0.0))):.4f}"
-    return f"{sat}|{utc}|{lat}|{lng}"
+def get_fire_dedup_key(fire):
+
+    satellite = str(
+        fire.get(
+            "satellite",
+            fire.get("source", "UNK")
+        )
+    )
+
+    utc = str(fire["acq_datetime_utc"])
+
+    lat = f"{float(fire['lat']):.4f}"
+    lng = f"{float(fire['lng']):.4f}"
+
+    return f"{satellite}|{utc}|{lat}|{lng}"
 
 
-def fetch_firms_chunk(source: str, day_str: str, day_range: int, map_key: str) -> list:
-    url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{map_key}/{source}/{FARS_BBOX}/{day_range}/{day_str}"
+def deduplicate(fires):
+
+    result = {}
+
+    for fire in fires:
+
+        enriched = parse_and_enrich_fire(fire)
+
+        result[get_fire_dedup_key(enriched)] = enriched
+
+    return sorted(
+        result.values(),
+        key=lambda item: item["acq_datetime_utc"]
+    )
+
+
+def fetch_firms_chunk(
+    source,
+    day_string,
+    day_range,
+    map_key
+):
+
+    url = (
+        "https://firms.modaps.eosdis.nasa.gov/api/area/csv/"
+        f"{map_key}/{source}/{FARS_BBOX}/"
+        f"{day_range}/{day_string}"
+    )
+
     try:
-        res = requests.get(url, timeout=35)
-        res.raise_for_status()
-    except Exception as e:
-        cleaned = sanitize_message(str(e))
-        raise RuntimeError(f"Error requesting FIRMS chunk: {cleaned}") from None
 
-    lines = res.text.strip().splitlines()
-    if not lines or "latitude" not in lines[0]:
+        response = requests.get(
+            url,
+            timeout=45
+        )
+
+        response.raise_for_status()
+
+    except Exception as error:
+
+        raise RuntimeError(
+            sanitize_message(error)
+        ) from None
+
+    lines = response.text.strip().splitlines()
+
+    if not lines:
         return []
 
+    if "latitude" not in lines[0].lower():
+        raise ValueError(
+            f"Unexpected FIRMS response for {source}: "
+            f"{sanitize_message(response.text[:200])}"
+        )
+
     reader = csv.DictReader(lines)
+
     records = []
+
     for row in reader:
+
         try:
-            latitude = float(row.get("latitude", 0))
-            longitude = float(row.get("longitude", 0))
-        except ValueError:
-            continue
 
-        if not is_inside_fars(longitude, latitude):
-            continue
+            latitude = float(row["latitude"])
+            longitude = float(row["longitude"])
 
-        rec = {
-            "lat": round(latitude, 5),
-            "lng": round(longitude, 5),
-            "brightness": float(row.get("bright_ti4", row.get("brightness", 0.0))),
-            "confidence": str(row.get("confidence", "nominal")),
-            "acq_date": str(row.get("acq_date", "")),
-            "acq_time": str(row.get("acq_time", "")).zfill(4),
-            "satellite": source.split("_")[1] if "_" in source else source,
-            "source": source,
-            "frp": float(row.get("frp", 0.0)) if row.get("frp") else 0.0,
-            "daynight": str(row.get("daynight", "")),
-            "scan": float(row.get("scan", 0.0)) if row.get("scan") else 0.0,
-            "track": float(row.get("track", 0.0)) if row.get("track") else 0.0,
-            "instrument": str(row.get("instrument", "VIIRS")),
-            "version": str(row.get("version", "2.0NRT"))
-        }
-        records.append(parse_and_enrich_fire(rec))
+            if not is_inside_fars(
+                longitude,
+                latitude
+            ):
+                continue
+
+            record = {
+                "lat": round(latitude, 5),
+                "lng": round(longitude, 5),
+
+                "brightness": float(
+                    row.get(
+                        "bright_ti4",
+                        row.get("brightness", 0)
+                    ) or 0
+                ),
+
+                "confidence": str(
+                    row.get("confidence", "nominal")
+                ),
+
+                "acq_date": str(
+                    row.get("acq_date", "")
+                ),
+
+                "acq_time": str(
+                    row.get("acq_time", "")
+                ).zfill(4),
+
+                "satellite": (
+                    source.split("_")[1]
+                    if "_" in source
+                    else source
+                ),
+
+                "source": source,
+
+                "frp": float(
+                    row.get("frp", 0) or 0
+                ),
+
+                "daynight": str(
+                    row.get("daynight", "")
+                ),
+
+                "scan": float(
+                    row.get("scan", 0) or 0
+                ),
+
+                "track": float(
+                    row.get("track", 0) or 0
+                ),
+
+                "instrument": str(
+                    row.get("instrument", "VIIRS")
+                ),
+
+                "version": str(
+                    row.get("version", "2.0NRT")
+                )
+            }
+
+            records.append(
+                parse_and_enrich_fire(record)
+            )
+
+        except Exception as error:
+
+            raise ValueError(
+                f"Invalid FIRMS record from {source}: {error}"
+            ) from None
 
     return records
 
 
-def run_collection(mode: str):
-    map_key = os.environ.get("FIRMS_MAP_KEY", "").strip()
+def read_archive(path):
+
+    if not path.exists():
+        return []
+
+    try:
+
+        with path.open(
+            "r",
+            encoding="utf-8"
+        ) as file:
+            data = json.load(file)
+
+    except Exception as error:
+
+        raise ValueError(
+            f"Cannot read archive {path}: {error}"
+        ) from None
+
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Invalid archive structure: {path}"
+        )
+
+    fires = data.get("fires")
+
+    if not isinstance(fires, list):
+        raise ValueError(
+            f"Archive fires must be a list: {path}"
+        )
+
+    expected_date = path.stem
+
+    enriched = []
+
+    for index, fire in enumerate(fires):
+
+        try:
+
+            item = parse_and_enrich_fire(fire)
+
+            if item["local_date"] != expected_date:
+                raise ValueError(
+                    "Record local_date does not match archive filename"
+                )
+
+            enriched.append(item)
+
+        except Exception as error:
+
+            raise ValueError(
+                f"{path}, record {index}: {error}"
+            ) from None
+
+    return deduplicate(enriched)
+
+
+def build_archive_payload(day, fires, now_utc):
+
+    return {
+        "date": day.isoformat(),
+        "date_jalali": jalali_date(day),
+        "timezone": "Asia/Tehran",
+        "updated_at_utc": iso_utc(now_utc),
+        "updated_at_local": iso_local(
+            now_utc.astimezone(TEHRAN_TZ)
+        ),
+        "total_count": len(fires),
+        "fires": fires
+    }
+
+
+def save_transactionally(updates, deletes):
+
+    backup_dir = Path(
+        tempfile.mkdtemp(
+            prefix="fars_fire_transaction_"
+        )
+    )
+
+    staged = {}
+    backups = {}
+    changed = []
+
+    try:
+
+        for target, content in updates.items():
+
+            target.parent.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+
+            temp = tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=target.parent,
+                prefix="tmp_fars_",
+                suffix=".json",
+                delete=False
+            )
+
+            try:
+
+                json.dump(
+                    content,
+                    temp,
+                    ensure_ascii=False,
+                    indent=2
+                )
+
+                temp.flush()
+                os.fsync(temp.fileno())
+
+            finally:
+                temp.close()
+
+            staged[target] = Path(temp.name)
+
+        all_targets = set(updates) | set(deletes)
+
+        for index, target in enumerate(all_targets):
+
+            if target.exists():
+
+                backup = backup_dir / str(index)
+
+                backup.parent.mkdir(
+                    parents=True,
+                    exist_ok=True
+                )
+
+                backup.write_bytes(
+                    target.read_bytes()
+                )
+
+                backups[target] = backup
+
+        for target, temp in staged.items():
+
+            os.replace(temp, target)
+            changed.append(target)
+
+        for target in deletes:
+
+            if target.exists():
+                target.unlink()
+                changed.append(target)
+
+    except Exception:
+
+        for target in reversed(changed):
+
+            try:
+
+                if target in backups:
+                    target.write_bytes(
+                        backups[target].read_bytes()
+                    )
+
+                elif target.exists():
+                    target.unlink()
+
+            except Exception as rollback_error:
+
+                print(
+                    f"ROLLBACK ERROR for {target}: "
+                    f"{rollback_error}",
+                    file=sys.stderr
+                )
+
+        raise
+
+    finally:
+
+        for temp in staged.values():
+
+            if temp.exists():
+                temp.unlink()
+
+        import shutil
+
+        shutil.rmtree(
+            backup_dir,
+            ignore_errors=True
+        )
+
+
+def run_collection(mode):
+
+    map_key = os.environ.get(
+        "FIRMS_MAP_KEY",
+        ""
+    ).strip()
+
     if not map_key:
-        print("ERROR: FIRMS_MAP_KEY environment variable is missing!", file=sys.stderr)
-        sys.exit(1)
+        raise RuntimeError(
+            "FIRMS_MAP_KEY environment variable is missing"
+        )
+
+    if mode not in ("daily", "backfill"):
+        raise ValueError("Unsupported collection mode")
 
     now_utc = datetime.now(UTC_TZ)
-    now_local = datetime.now(TEHRAN_TZ)
-    today_local = now_local.date()
+    now_local = now_utc.astimezone(TEHRAN_TZ)
 
-    total_days = 30 if mode == "backfill" else 10
-    start_date = today_local - timedelta(days=total_days - 1)
-    end_date = today_local
+    today = now_local.date()
 
-    archive_dir = Path("data/archive")
-    archive_dir.mkdir(parents=True, exist_ok=True)
+    fetch_days = (
+        ARCHIVE_DAYS
+        if mode == "backfill"
+        else ACTIVE_DAYS
+    )
 
+    fetch_start = today - timedelta(
+        days=fetch_days - 1
+    )
+
+    retention_start = today - timedelta(
+        days=ARCHIVE_DAYS - 1
+    )
+
+    print(
+        f"Mode: {mode} | "
+        f"Collection: {fetch_start} to {today}"
+    )
+
+    all_fires = []
     source_status = {}
-    all_fetched = []
 
-    print(f"Starting Fars Fire collection in mode: {mode}")
-    print(f"Timezone: Asia/Tehran | Target date range: {start_date} to {end_date} ({total_days} days)")
+    for source in VIIRS_SOURCES:
 
-    for src in VIIRS_SOURCES:
-        source_status[src] = {
+        status = {
             "success": True,
             "requests": 0,
-            "available_days": total_days,
-            "unavailable_days": 0,
             "raw": 0,
             "valid": 0,
             "inside_fars": 0,
-            "duplicates_removed": 0
+            "unavailable_days": 0
         }
-        curr = start_date
-        while curr <= end_date:
-            chunk_days = min(5, (end_date - curr).days + 1)
-            day_str = curr.strftime("%Y-%m-%d")
-            source_status[src]["requests"] += 1
+
+        current = fetch_start
+
+        while current <= today:
+
+            chunk_days = min(
+                5,
+                (today - current).days + 1
+            )
+
+            status["requests"] += 1
+
             try:
-                chunk_records = fetch_firms_chunk(src, day_str, chunk_days, map_key)
-                source_status[src]["raw"] += len(chunk_records)
-                source_status[src]["inside_fars"] += len(chunk_records)
-                source_status[src]["valid"] += len(chunk_records)
-                all_fetched.extend(chunk_records)
-            except Exception as e:
-                source_status[src]["success"] = False
-                source_status[src]["unavailable_days"] += chunk_days
-                print(f"Error fetching {src} for {day_str}: {e}", file=sys.stderr)
-            curr += timedelta(days=chunk_days)
 
-    # تفکیک رکوردهای دریافت‌شده بر اساس روز محلی ایران
-    by_local_date = {}
-    for offset in range(30):
-        d_str = (today_local - timedelta(days=offset)).strftime("%Y-%m-%d")
-        by_local_date[d_str] = []
+                chunk = fetch_firms_chunk(
+                    source,
+                    current.isoformat(),
+                    chunk_days,
+                    map_key
+                )
 
-    for item in all_fetched:
-        ld = item["local_date"]
-        if ld in by_local_date:
-            by_local_date[ld].append(item)
+                status["raw"] += len(chunk)
+                status["valid"] += len(chunk)
+                status["inside_fars"] += len(chunk)
 
-    # به‌روزرسانی یا ایجاد فایل‌های آرشیو ۳۰روزه به شکل اتمیک
-    for d_str, new_fires in by_local_date.items():
-        daily_file = archive_dir / f"{d_str}.json"
-        existing_fires = []
-        if daily_file.exists():
-            try:
-                with daily_file.open("r", encoding="utf-8") as fp:
-                    old_data = json.load(fp)
-                    existing_fires = old_data.get("fires", [])
-            except Exception:
-                existing_fires = []
+                all_fires.extend(chunk)
 
-        # ادغام و حذف موارد تکراری بدون از بین رفتن داده‌های قبلی
-        merged = {}
-        for fire in existing_fires:
-            try:
-                enr = parse_and_enrich_fire(fire)
-                merged[get_fire_dedup_key(enr)] = enr
-            except Exception:
-                continue
+            except Exception as error:
 
-        for fire in new_fires:
-            merged[get_fire_dedup_key(fire)] = fire
+                status["success"] = False
 
-        sorted_fires = sorted(merged.values(), key=lambda x: x["acq_datetime_utc"])
-        gy, gm, gd = map(int, d_str.split("-"))
+                status["unavailable_days"] += chunk_days
 
-        archive_payload = {
-            "date": d_str,
-            "date_jalali": format_jalali_date(gy, gm, gd),
-            "timezone": "Asia/Tehran",
-            "updated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "total_count": len(sorted_fires),
-            "fires": sorted_fires
-        }
-        safe_atomic_save(daily_file, archive_payload)
+                print(
+                    f"FIRMS ERROR {source} "
+                    f"{current}: {error}",
+                    file=sys.stderr
+                )
 
-    # ساخت پنجره ۱۰ روزه فعال برای فایل fires.json
-    window_start = today_local - timedelta(days=9)
-    ten_day_fires_dict = {}
+                raise RuntimeError(
+                    "Collection aborted. "
+                    "No archive files have been modified."
+                ) from None
 
-    for offset in range(10):
-        d_str = (window_start + timedelta(days=offset)).strftime("%Y-%m-%d")
-        d_file = archive_dir / f"{d_str}.json"
-        if d_file.exists():
-            try:
-                with d_file.open("r", encoding="utf-8") as fp:
-                    d_data = json.load(fp)
-                    for f in d_data.get("fires", []):
-                        ten_day_fires_dict[get_fire_dedup_key(f)] = f
-            except Exception as e:
-                print(f"Warning: could not read {d_file} for active window: {e}")
+            current += timedelta(days=chunk_days)
 
-    active_fires = sorted(ten_day_fires_dict.values(), key=lambda x: x["acq_datetime_utc"])
+        source_status[source] = status
 
-    ws_gy, ws_gm, ws_gd = window_start.year, window_start.month, window_start.day
-    we_gy, we_gm, we_gd = end_date.year, end_date.month, end_date.day
+    new_by_day = {}
 
-    fires_json_payload = {
-        "updated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "updated_at_local": now_local.isoformat(),
-        "updated_at_jalali": f"{format_jalali_date(now_local.year, now_local.month, now_local.day)} {format_jalali_time(now_local.hour, now_local.minute)}",
+    for offset in range(fetch_days):
+
+        day = fetch_start + timedelta(days=offset)
+
+        new_by_day[day.isoformat()] = []
+
+    for fire in all_fires:
+
+        day_string = fire["local_date"]
+
+        if day_string in new_by_day:
+            new_by_day[day_string].append(fire)
+
+    ARCHIVE_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    updates = {}
+
+    # Read and validate every retained archive before writing anything.
+    existing_by_day = {}
+
+    for path in ARCHIVE_DIR.glob("????-??-??.json"):
+
+        try:
+            archive_day = date.fromisoformat(path.stem)
+        except ValueError:
+            continue
+
+        if retention_start <= archive_day <= today:
+
+            existing_by_day[path.stem] = read_archive(path)
+
+    # Rebuild fetched days; preserve the remaining retained days.
+    for offset in range(ARCHIVE_DAYS):
+
+        day = retention_start + timedelta(days=offset)
+
+        if day > today:
+            break
+
+        key = day.isoformat()
+
+        old_fires = existing_by_day.get(key, [])
+
+        if key in new_by_day:
+
+            merged = deduplicate(
+                old_fires + new_by_day[key]
+            )
+
+        else:
+
+            merged = old_fires
+
+        updates[
+            ARCHIVE_DIR / f"{key}.json"
+        ] = build_archive_payload(
+            day,
+            merged,
+            now_utc
+        )
+
+    # Build active 10-day fires.json from the validated archive payloads.
+    active_start = today - timedelta(
+        days=ACTIVE_DAYS - 1
+    )
+
+    active_fires = []
+
+    for offset in range(ACTIVE_DAYS):
+
+        day = active_start + timedelta(days=offset)
+
+        archive_path = ARCHIVE_DIR / f"{day.isoformat()}.json"
+
+        if archive_path in updates:
+            archive_data = updates[archive_path]
+        else:
+            archive_data = json.loads(
+                archive_path.read_text(encoding="utf-8")
+            )
+
+        active_fires.extend(
+            archive_data["fires"]
+        )
+
+    active_fires = deduplicate(active_fires)
+
+    fires_payload = {
+        "updated_at_utc": iso_utc(now_utc),
+        "updated_at_local": iso_local(now_utc),
+        "updated_at_jalali": format_jalali_datetime(
+            now_local
+        ),
         "timezone": "Asia/Tehran",
-        "window_start_local": window_start.strftime("%Y-%m-%d"),
-        "window_start_jalali": format_jalali_date(ws_gy, ws_gm, ws_gd),
-        "window_end_local": end_date.strftime("%Y-%m-%d"),
-        "window_end_jalali": format_jalali_date(we_gy, we_gm, we_gd),
-        "archive_days": 30,
-        "archive_backfill_completed": True if mode == "backfill" else False,
+
+        "window_start_local": active_start.isoformat(),
+        "window_start_jalali": jalali_date(active_start),
+
+        "window_end_local": today.isoformat(),
+        "window_end_jalali": jalali_date(today),
+
+        "archive_days": ARCHIVE_DAYS,
+        "archive_backfill_completed": (
+            True
+            if mode == "backfill"
+            else False
+        ),
+
         "collection_mode": mode,
         "total_count": len(active_fires),
         "source_status": source_status,
@@ -429,16 +957,51 @@ def run_collection(mode: str):
         "fires": active_fires
     }
 
-    safe_atomic_save(Path("fires.json"), fires_json_payload)
-    print("\n--- Pipeline Run Summary ---")
-    print(f"Mode: {mode}")
-    print(f"Active 10-day window: {window_start} to {end_date}")
-    print(f"Total active fires saved in fires.json: {len(active_fires)}")
-    print("Files updated safely and atomically.")
+    updates[FIRES_FILE] = fires_payload
+
+    deletes = []
+
+    for path in ARCHIVE_DIR.glob("????-??-??.json"):
+
+        try:
+            archive_day = date.fromisoformat(path.stem)
+        except ValueError:
+            continue
+
+        if archive_day < retention_start or archive_day > today:
+            deletes.append(path)
+
+    save_transactionally(
+        updates,
+        deletes
+    )
+
+    print("Collection completed successfully.")
+    print(f"Archive days: {ARCHIVE_DAYS}")
+    print(f"Active fires: {len(active_fires)}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Collector for Fars Fire Monitoring")
-    parser.add_argument("--mode", choices=["daily", "backfill"], default="daily", help="Run mode")
-    args = parser.parse_args()
-    run_collection(args.mode)
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--mode",
+        choices=["daily", "backfill"],
+        default="daily"
+    )
+
+    arguments = parser.parse_args()
+
+    try:
+
+        run_collection(arguments.mode)
+
+    except Exception as error:
+
+        print(
+            f"FATAL: {sanitize_message(error)}",
+            file=sys.stderr
+        )
+
+        sys.exit(1)
