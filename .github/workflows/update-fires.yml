@@ -19,61 +19,160 @@ concurrency:
 jobs:
   update-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
+      # -------------------------------------------------
+      # 1. دریافت مخزن
+      # -------------------------------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # -------------------------------------------------
+      # 2. همگام‌سازی با آخرین نسخه main
+      # -------------------------------------------------
+      - name: Sync with main branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git rebase origin/main
+
+      # -------------------------------------------------
+      # 3. تنظیم Python
+      # -------------------------------------------------
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
 
+      # -------------------------------------------------
+      # 4. نصب وابستگی‌ها
+      # -------------------------------------------------
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Fetch fire data
+      # -------------------------------------------------
+      # 5. دریافت و پردازش داده‌های FIRMS
+      # -------------------------------------------------
+      - name: Fetch and process fire data
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
         run: |
           python update_fires.py
 
-      - name: Check generated file
+      # -------------------------------------------------
+      # 6. اعتبارسنجی فایل اصلی
+      # -------------------------------------------------
+      - name: Validate fires.json
         run: |
           test -f fires.json
           python -m json.tool fires.json > /dev/null
-          echo "fires.json is valid."
 
-      - name: Commit updated data
+          python - <<'PY'
+          import json
+
+          with open("fires.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          assert isinstance(data, dict)
+          assert isinstance(data.get("fires"), list)
+          assert data.get("total_count") == len(data["fires"])
+          assert data.get("timezone") == "Asia/Tehran"
+          assert data.get("archive_days") == 30
+
+          sources = data.get("source_status", {})
+          expected = {
+              "VIIRS_NOAA20_NRT",
+              "VIIRS_NOAA21_NRT",
+              "VIIRS_SNPP_NRT"
+          }
+
+          assert set(sources) == expected
+
+          for source, status in sources.items():
+              assert status.get("success") is True
+              assert status.get("requests", 0) > 0
+
+          print("fires.json validation successful.")
+          print("Total records:", data["total_count"])
+          PY
+
+      # -------------------------------------------------
+      # 7. اعتبارسنجی آرشیو 30 روزه
+      # -------------------------------------------------
+      - name: Validate daily archive
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          test -d data/archive
 
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import date
+
+          archive = Path("data/archive")
+          files = sorted(archive.glob("????-??-??.json"))
+
+          if not files:
+              raise SystemExit("Daily archive is empty.")
+
+          for path in files:
+              date.fromisoformat(path.stem)
+
+              with path.open(encoding="utf-8") as f:
+                  data = json.load(f)
+
+              assert isinstance(data, dict), path
+              assert data.get("date") == path.stem, path
+              assert data.get("timezone") == "Asia/Tehran", path
+              assert isinstance(data.get("fires"), list), path
+              assert data.get("total_count") == len(data["fires"]), path
+
+              for fire in data["fires"]:
+                  assert fire.get("local_date") == path.stem, path
+
+          print("Archive validation successful.")
+          print("Daily files:", len(files))
+          PY
+
+      # -------------------------------------------------
+      # 8. ثبت fires.json و آرشیو در GitHub
+      # -------------------------------------------------
+      - name: Commit updated fire data and archive
+        run: |
           git add fires.json
+          git add -A data/archive/
 
           if git diff --cached --quiet; then
-            echo "No changes in fire data."
-            exit 0
+            echo "No changes in fire data or archive."
+          else
+            git commit -m "Update Fars fire data and 30-day archive"
+            git push origin HEAD:main
           fi
 
-          git commit -m "Auto update fire data"
-
-          git pull --rebase origin main
-          git push origin HEAD:main
-
+      # -------------------------------------------------
+      # 9. تنظیم GitHub Pages
+      # -------------------------------------------------
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      # -------------------------------------------------
+      # 10. آماده‌سازی سایت
+      # -------------------------------------------------
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
+      # -------------------------------------------------
+      # 11. انتشار سایت
+      # -------------------------------------------------
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
