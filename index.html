@@ -37,13 +37,13 @@ button,input,select{font:inherit}
 }
 .brand p{font-size:10.5px;font-weight:600;margin:2px 0 0;color:#3a3208;line-height:1.5}
 
-/* update status board (left side) */
+/* update status board (inside legend box, left side) */
 .status-board{
-  grid-column:3;grid-row:1;justify-self:end;
+  order:2;flex:none;
   display:flex;align-items:center;gap:8px;
-  background:#17191b;color:#f1f1ed;border:1px solid #00000030;
-  border-radius:9px;padding:6px 11px;min-width:0;
-  box-shadow:inset 0 1px 0 #ffffff14;
+  background:#14181a;color:#f1f1ed;border:1px solid #4d565a;
+  border-radius:8px;padding:5px 10px;min-width:0;
+  box-shadow:inset 0 1px 0 #ffffff10;
 }
 .led{
   width:10px;height:10px;border-radius:50%;flex:none;
@@ -111,12 +111,6 @@ button,input,select{font:inherit}
 .legend-item{font-size:10px;color:#e1e5e6;display:flex;align-items:center;gap:6px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
 
-/* map info badge */
-.info-badge{
-  position:absolute;z-index:650;left:10px;bottom:10px;
-  background:#1b2020e8;border:1px solid #59605a;padding:6px 10px;border-radius:7px;
-  color:#eee;font-size:10.5px;pointer-events:none;backdrop-filter:blur(3px);
-}
 #loading{
   position:absolute;z-index:660;left:50%;top:14px;transform:translateX(-50%);
   background:#17191bee;border:1px solid #5a6367;color:#f1f1ed;
@@ -132,7 +126,11 @@ button,input,select{font:inherit}
   margin:0 0 6px;text-align:center;font-size:11px;font-weight:800;color:var(--yellow);
   letter-spacing:.2px;
 }
+.legendbox .legendrow{
+  display:flex;align-items:center;gap:12px;
+}
 .legendbox .bands{
+  order:1;flex:1 1 auto;min-width:0;
   display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px 16px;
   overflow-x:auto;scrollbar-width:thin;
 }
@@ -168,25 +166,25 @@ button,input,select{font:inherit}
   .brand p{display:none}
   .iconbtn{width:34px;height:34px;border-radius:8px}
   .iconbtn svg{width:17px;height:17px}
-  .status-board{padding:4px 8px;gap:6px;border-radius:8px}
+  .status-board{padding:4px 8px;gap:6px;border-radius:7px}
   .status-text b{font-size:8px}
   .status-text span{font-size:9.5px}
   .led{width:8px;height:8px}
   .legendbox{padding:6px 8px}
+  .legendbox .legendrow{flex-direction:column;align-items:stretch;gap:6px}
   .legendbox .bands{flex-wrap:wrap;gap:5px 12px;overflow:visible;justify-content:center}
+  .status-board{order:2;align-self:flex-end}
   .band{font-size:9.5px}
   .bottom{padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
   .daydate{font-size:11.5px}
   .dayrow{gap:5px}
   .dayrow button{padding:6px 8px;font-size:9.5px}
-  .info-badge{font-size:9px;padding:5px 8px;left:8px;bottom:8px}
 }
 @media(max-width:560px){
   .topbar{grid-template-columns:auto 1fr;grid-template-rows:auto auto;row-gap:6px;padding:7px 9px}
   .brand{grid-column:1/-1;grid-row:1}
   .brand h1{font-size:15px}
   .head-actions{grid-column:1;grid-row:2;justify-self:start}
-  .status-board{grid-column:2;grid-row:2;justify-self:end}
 }
 @media(max-width:420px){
   .brand h1{font-size:12.5px}
@@ -222,13 +220,6 @@ button,input,select{font:inherit}
     <p>پایش و شناسایی کانون‌های آتش‌سوزی با استفاده از داده‌های سنجش از دور</p>
   </div>
 
-  <div class="status-board" role="status" aria-live="polite">
-    <i class="led load" id="statusLed" aria-hidden="true"></i>
-    <div class="status-text">
-      <b>آخرین به‌روزرسانی</b>
-      <span id="lastUpdateValue">در حال دریافت…</span>
-    </div>
-  </div>
 </header>
 
 <main class="main">
@@ -242,19 +233,26 @@ button,input,select{font:inherit}
     <label class="check"><input type="checkbox" id="fireToggle" checked> کانون‌های حریق</label>
     <div class="layer-line"></div>
     <div class="legend">
-      <div class="legend-item"><i class="dot" style="background:#e9b91e"></i>مرز استان</div>
-      <div class="legend-item"><i class="dot" style="background:#37d68a"></i>حفاظت‌شده</div>
-      <div class="legend-item"><i class="dot" style="background:#38bdf8"></i>شکارممنوع</div>
+      <div class="legend-item"><i class="dot" style="background:#ff2d2d"></i>مرز استان</div>
+      <div class="legend-item"><i class="dot" style="background:#00e05a"></i>حفاظت‌شده</div>
+      <div class="legend-item"><i class="dot" style="background:#ffd400"></i>شکارممنوع</div>
       <div class="legend-item"><i class="dot" style="background:#ff2525"></i>کانون حریق</div>
     </div>
   </section>
 
-  <div class="info-badge" id="mapInfo">۰ کانون</div>
   <div id="loading">در حال بارگذاری داده‌ها…</div>
 </main>
 
 <section class="legendbox" aria-label="راهنمای زمان شناسایی کانون‌های حریق">
   <h2>راهنمای زمان شناسایی کانون‌های حریق</h2>
+  <div class="legendrow">
+  <div class="status-board" role="status" aria-live="polite">
+    <i class="led load" id="statusLed" aria-hidden="true"></i>
+    <div class="status-text">
+      <b>آخرین به‌روزرسانی</b>
+      <span id="lastUpdateValue">در حال دریافت…</span>
+    </div>
+  </div>
   <div class="bands">
     <div class="band"><i class="dot" style="background:#ff2525"></i>کمتر از ۱ ساعت</div>
     <div class="band"><i class="dot" style="background:#ff6b22"></i>۱ تا ۳ ساعت</div>
@@ -263,6 +261,7 @@ button,input,select{font:inherit}
     <div class="band"><i class="dot" style="background:#3da9f5"></i>۱۲ تا ۲۴ ساعت</div>
     <div class="band"><i class="dot" style="background:#a66bdb"></i>۲۴ تا ۴۸ ساعت</div>
     <div class="band"><i class="dot" style="background:#a3a9ad"></i>۴۸ ساعت تا ۵ روز</div>
+  </div>
   </div>
 </section>
 
@@ -326,13 +325,13 @@ L.control.layers(
 ).addTo(map);
 
 const fireLayer=L.layerGroup().addTo(map);
-const boundaryLayer=L.geoJSON(null,{style:{color:"#e9b91e",weight:3,fill:false,opacity:1}}).addTo(map);
+const boundaryLayer=L.geoJSON(null,{style:{color:"#ff2d2d",weight:3.2,fill:false,opacity:1}}).addTo(map);
 const protectedLayer=L.geoJSON(null,{
-  style:{color:"#37d68a",weight:1.8,fillColor:"#37d68a",fillOpacity:.13},
+  style:{color:"#00e05a",weight:2.4,fillColor:"#00e05a",fillOpacity:.16},
   onEachFeature:(feature,layer)=>bindAreaPopup(feature,layer,"منطقه حفاظت‌شده")
 });
 const huntingLayer=L.geoJSON(null,{
-  style:{color:"#38bdf8",weight:2,fillColor:"#38bdf8",fillOpacity:.12,dashArray:"6 4"},
+  style:{color:"#ffd400",weight:2.2,fillColor:"#ffd400",fillOpacity:.10},
   onEachFeature:(feature,layer)=>bindAreaPopup(feature,layer,"منطقه شکارممنوع")
 });
 
@@ -614,8 +613,6 @@ function renderMap(fires){
       }).bindPopup(popupHTML(f,c),{maxWidth:300,minWidth:230}).addTo(fireLayer);
     });
   }
-  const shown=$("fireToggle").checked?fires.length:0;
-  $("mapInfo").textContent=`${numberFa(shown)} کانون | آخرین به‌روزرسانی: ${lastUpdateText}`;
 }
 
 /* ---------- day controls ---------- */
@@ -803,7 +800,6 @@ async function start(){
   }catch(e){
     console.error(e);
     setStatus("err","نامشخص");
-    $("mapInfo").textContent="دریافت fires.json ناموفق بود";
     $("selectedDayLabel").textContent="خطا در دریافت داده‌ها";
   }
   $("loading").style.display="none";
