@@ -281,6 +281,39 @@ def is_inside_fars(lng, lat):
     return False
 
 
+def filter_inside_fars(fires):
+
+    """Drop any record whose coordinates fall outside Fars province.
+
+    This is the single authoritative gate: it is applied on fetch,
+    on archive read, and again before writing, so legacy archives
+    polluted by older builds are cleaned up automatically.
+    """
+
+    kept = []
+    dropped = 0
+
+    for fire in fires:
+
+        try:
+            lng = float(
+                fire.get("lng", fire.get("longitude"))
+            )
+            lat = float(
+                fire.get("lat", fire.get("latitude"))
+            )
+        except (KeyError, TypeError, ValueError):
+            dropped += 1
+            continue
+
+        if is_inside_fars(lng, lat):
+            kept.append(fire)
+        else:
+            dropped += 1
+
+    return kept, dropped
+
+
 def parse_fire_timestamp(record):
 
     utc_value = record.get("acq_datetime_utc")
@@ -466,8 +499,11 @@ def fetch_firms_chunk(
     reader = csv.DictReader(lines)
 
     records = []
+    raw_count = 0
 
     for row in reader:
+
+        raw_count += 1
 
         try:
 
@@ -546,7 +582,7 @@ def fetch_firms_chunk(
                 f"Invalid FIRMS record from {source}: {error}"
             ) from None
 
-    return records
+    return records, raw_count
 
 
 def read_archive(path):
@@ -581,6 +617,8 @@ def read_archive(path):
         )
 
     expected_date = path.stem
+
+    fires, _dropped = filter_inside_fars(fires)
 
     enriched = []
 
@@ -787,6 +825,7 @@ def run_collection(mode):
             "raw": 0,
             "valid": 0,
             "inside_fars": 0,
+            "dropped_outside_fars": 0,
             "unavailable_days": 0
         }
 
@@ -803,16 +842,19 @@ def run_collection(mode):
 
             try:
 
-                chunk = fetch_firms_chunk(
+                chunk, raw_count = fetch_firms_chunk(
                     source,
                     current.isoformat(),
                     chunk_days,
                     map_key
                 )
 
-                status["raw"] += len(chunk)
+                status["raw"] += raw_count
                 status["valid"] += len(chunk)
                 status["inside_fars"] += len(chunk)
+                status["dropped_outside_fars"] += (
+                    raw_count - len(chunk)
+                )
 
                 all_fires.extend(chunk)
 
@@ -928,6 +970,17 @@ def run_collection(mode):
         )
 
     active_fires = deduplicate(active_fires)
+
+    active_fires, purged_active = filter_inside_fars(
+        active_fires
+    )
+
+    if purged_active:
+        print(
+            f"Purged {purged_active} out-of-boundary "
+            f"records from the active window.",
+            file=sys.stderr
+        )
 
     fires_payload = {
         "updated_at_utc": iso_utc(now_utc),
