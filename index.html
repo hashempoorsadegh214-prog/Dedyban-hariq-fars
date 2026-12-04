@@ -251,6 +251,54 @@ button,select,input{font-family:inherit}
   overflow:hidden;
 }
 
+.day-control{
+  background:#222629;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:11px 14px;
+  margin-bottom:10px;
+}
+.day-control-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.day-control-title{color:var(--yellow);font-weight:700}
+.day-control-date{font-weight:800;font-size:14px}
+.day-control-meta{color:var(--muted);font-size:10px}
+.day-control-row{
+  display:grid;
+  grid-template-columns:auto minmax(100px,1fr) auto;
+  align-items:center;
+  gap:10px;
+}
+.day-control button{
+  border:1px solid #4a5256;
+  border-radius:5px;
+  padding:7px 12px;
+  background:#353c40;
+  color:#fff;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.day-control button:disabled{opacity:.35;cursor:not-allowed}
+#daySlider{width:100%;accent-color:var(--yellow);cursor:pointer}
+.day-control-bottom{
+  display:flex;
+  justify-content:space-between;
+  color:var(--muted);
+  font-size:10px;
+  margin-top:5px;
+}
+@media(max-width:560px){
+  .day-control{padding:9px}
+  .day-control-row{gap:5px}
+  .day-control button{padding:7px 8px;font-size:10px}
+  .day-control-date{font-size:12px}
+}
 .map-heading{
   height:43px;
   background:#292e32;
@@ -451,12 +499,12 @@ tbody tr:hover{
 
   <section class="stats">
     <div class="stat">
-      <div class="stat-label">کانون‌های ۲۴ ساعت اخیر</div>
+      <div class="stat-label">کانون‌های روز انتخاب‌شده</div>
       <div class="stat-value" id="count24">۰</div>
     </div>
 
     <div class="stat">
-      <div class="stat-label">کانون‌های ۵ روز اخیر</div>
+      <div class="stat-label">کانون‌های ۵ روز منتهی به روز انتخابی</div>
       <div class="stat-value" id="count5">۰</div>
     </div>
 
@@ -478,17 +526,6 @@ tbody tr:hover{
       <div class="panel">
         <div class="panel-title">فیلتر رخدادها</div>
         <div class="panel-body">
-
-          <div class="field">
-            <label>بازه زمانی</label>
-            <select id="timeFilter">
-              <option value="24">۲۴ ساعت اخیر</option>
-              <option value="48">۴۸ ساعت اخیر</option>
-              <option value="72">۷۲ ساعت اخیر</option>
-              <option value="120" selected>۵ روز اخیر</option>
-              <option value="all">همه رخدادها</option>
-            </select>
-          </div>
 
           <div class="field">
             <label>ماهواره</label>
@@ -612,6 +649,24 @@ tbody tr:hover{
 
     <section class="map-panel">
 
+      <div class="day-control" aria-label="انتخاب روز نمایش کانون‌های حریق">
+        <div class="day-control-top">
+          <span class="day-control-title">انتخاب روز رخدادها</span>
+          <span class="day-control-date" id="selectedDayLabel">در حال دریافت روزها...</span>
+          <span class="day-control-meta" id="selectedDayCount">۰ کانون</span>
+        </div>
+        <div class="day-control-row">
+          <button type="button" id="prevDay" disabled>روز قبل</button>
+          <input type="range" id="daySlider" min="0" max="0" value="0" step="1" disabled aria-label="انتخاب روز">
+          <button type="button" id="nextDay" disabled>روز بعد</button>
+        </div>
+        <div class="day-control-bottom">
+          <span id="firstDayLabel">—</span>
+          <span id="dayPosition">۰ از ۰</span>
+          <span id="lastDayLabel">—</span>
+        </div>
+      </div>
+
       <div class="map-heading">
         <strong>نقشه پایش کانون‌های حریق فارس</strong>
         <span id="mapCount">۰ کانون</span>
@@ -673,7 +728,7 @@ tbody tr:hover{
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const FIRE_DATA_URL = "./data/fires.json";
+const FIRE_DATA_URL = "./fires.json";
 const BOUNDARY_URL = "./fars.json";
 const PROTECTED_URL = "./protected_areas.json";
 
@@ -740,6 +795,9 @@ const protectedLayer = L.geoJSON(null,{
 
 let allFires=[];
 let visibleFires=[];
+let availableDays=[];
+let selectedDayIndex=0;
+let selectedDayKey=null;
 let protectedData=null;
 let protectedFeatures=[];
 let protectedLoaded=false;
@@ -829,7 +887,79 @@ function ageText(hours){
   return `${Math.floor(hours/24)} روز`;
 }
 
-function localDate(f){
+function getDayKey(f){
+  const localDateValue=String(f.local_date||"").trim();
+  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(localDateValue))return localDateValue;
+
+  const date=getUTCDate(f);
+  if(!date)return null;
+
+  return new Intl.DateTimeFormat("en-CA",{
+    timeZone:"Asia/Tehran",
+    year:"numeric",
+    month:"2-digit",
+    day:"2-digit"
+  }).format(date);
+}
+
+function dayLabel(dayKey){
+  if(!dayKey)return "—";
+  const dayFires=allFires.filter(f=>getDayKey(f)===dayKey);
+  const jalali=dayFires.find(f=>f.local_date_jalali)?.local_date_jalali;
+  if(jalali)return jalali;
+
+  const [year,month,day]=dayKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{
+    year:"numeric",month:"2-digit",day:"2-digit",
+    timeZone:"UTC"
+  }).format(new Date(Date.UTC(year,month-1,day,12)));
+}
+
+function prepareDays(){
+  availableDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
+  if(!availableDays.length){
+    selectedDayIndex=0;
+    selectedDayKey=null;
+  }else{
+    selectedDayIndex=availableDays.length-1;
+    selectedDayKey=availableDays[selectedDayIndex];
+  }
+  renderDayControls();
+}
+
+function renderDayControls(){
+  const slider=document.getElementById("daySlider");
+  const prev=document.getElementById("prevDay");
+  const next=document.getElementById("nextDay");
+  const hasDays=availableDays.length>0;
+
+  slider.min="0";
+  slider.max=String(Math.max(0,availableDays.length-1));
+  slider.value=String(selectedDayIndex);
+  slider.disabled=!hasDays;
+  prev.disabled=!hasDays||selectedDayIndex<=0;
+  next.disabled=!hasDays||selectedDayIndex>=availableDays.length-1;
+
+  const label=hasDays?dayLabel(selectedDayKey):"داده‌ای برای انتخاب روز وجود ندارد";
+  document.getElementById("selectedDayLabel").textContent=label;
+  document.getElementById("firstDayLabel").textContent=hasDays?dayLabel(availableDays[0]):"—";
+  document.getElementById("lastDayLabel").textContent=hasDays?dayLabel(availableDays[availableDays.length-1]):"—";
+  document.getElementById("dayPosition").textContent=hasDays
+    ?`${numberFa(selectedDayIndex+1)} از ${numberFa(availableDays.length)}`:"۰ از ۰";
+  const count=hasDays?allFires.filter(f=>getDayKey(f)===selectedDayKey).length:0;
+  document.getElementById("selectedDayCount").textContent=numberFa(count)+" کانون";
+}
+
+function selectDay(index){
+  if(!availableDays.length)return;
+  selectedDayIndex=Math.max(0,Math.min(availableDays.length-1,index));
+  selectedDayKey=availableDays[selectedDayIndex];
+  renderDayControls();
+  updateStats();
+  applyFilters();
+}
+
+function localDate(f){ 
   return f.local_date_jalali||f.local_date||"—";
 }
 
@@ -1015,35 +1145,40 @@ function renderTable(fires){
 }
 
 function updateStats(){
-  const count24=allFires.filter(f=>ageHours(f)<=24).length;
-  const count5=allFires.filter(f=>ageHours(f)<=120).length;
+  const selectedFires=selectedDayKey
+    ?allFires.filter(f=>getDayKey(f)===selectedDayKey):[];
+  const selectedDate=selectedDayKey?new Date(selectedDayKey+"T00:00:00Z"):null;
+  const fiveDayStart=selectedDate?selectedDate.getTime()-4*86400000:null;
+
+  const count5=selectedDate?allFires.filter(f=>{
+    const key=getDayKey(f);
+    if(!key)return false;
+    const time=new Date(key+"T00:00:00Z").getTime();
+    return time>=fiveDayStart&&time<=selectedDate.getTime();
+  }).length:0;
 
   let protectedCount=0;
-
   if(protectedLoaded){
-    protectedCount=allFires.filter(f=>{
+    protectedCount=selectedFires.filter(f=>{
       const c=getCoords(f);
       return c&&isInProtectedArea(c.lat,c.lng);
     }).length;
   }
 
-  document.getElementById("count24").textContent=numberFa(count24);
+  document.getElementById("count24").textContent=numberFa(selectedFires.length);
   document.getElementById("count5").textContent=numberFa(count5);
   document.getElementById("protectedCount").textContent=numberFa(protectedCount);
   document.getElementById("totalCount").textContent=numberFa(allFires.length);
 }
 
 function applyFilters(){
-  const time=document.getElementById("timeFilter").value;
   const sat=document.getElementById("satFilter").value;
   const conf=document.getElementById("confidenceFilter").value;
   const search=document.getElementById("searchInput").value.trim().toLowerCase();
   const protectedOnly=document.getElementById("protectedOnly").checked;
 
   visibleFires=allFires.filter(f=>{
-    const hours=ageHours(f);
-
-    if(time!=="all"&&hours>Number(time))return false;
+    if(!selectedDayKey||getDayKey(f)!==selectedDayKey)return false;
 
     if(sat!=="all"&&!getSatellite(f).includes(sat))return false;
 
@@ -1091,7 +1226,7 @@ async function loadFires(){
     Array.isArray(data.fires)?data.fires:[];
 
   allFires=fires.filter(f=>getCoords(f));
-
+  prepareDays();
   updateStats();
   applyFilters();
 
@@ -1144,8 +1279,17 @@ async function loadProtectedAreas(){
 
 document.getElementById("applyFilters").addEventListener("click",applyFilters);
 
+document.getElementById("daySlider").addEventListener("input",e=>{
+  selectDay(Number(e.target.value));
+});
+document.getElementById("prevDay").addEventListener("click",()=>{
+  selectDay(selectedDayIndex-1);
+});
+document.getElementById("nextDay").addEventListener("click",()=>{
+  selectDay(selectedDayIndex+1);
+});
+
 document.getElementById("resetFilters").addEventListener("click",()=>{
-  document.getElementById("timeFilter").value="120";
   document.getElementById("satFilter").value="all";
   document.getElementById("confidenceFilter").value="all";
   document.getElementById("searchInput").value="";
@@ -1196,7 +1340,7 @@ async function start(){
     document.getElementById("systemStatus").textContent="خطا در دریافت داده‌ها";
     document.getElementById("fireTable").innerHTML=
       `<tr><td colspan="8" style="text-align:center;color:#ff7777">
-      دریافت فایل data/fires.json ناموفق بود.
+      دریافت فایل fires.json از ریشه مخزن ناموفق بود.
       </td></tr>`;
   }
 
