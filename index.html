@@ -142,6 +142,7 @@ button,input,select{font:inherit}
 .daytop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 .daytitle{color:var(--yellow);font-weight:800;font-size:11px}
 .daydate{font-weight:800;font-size:13px}
+.daydate.is-today{color:#ffd400}
 .daymeta{font-size:10px;color:var(--muted)}
 .dayrow{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:9px;align-items:center}
 .dayrow button{
@@ -616,9 +617,17 @@ function renderMap(fires){
 }
 
 /* ---------- day controls ---------- */
+function tehranDayKey(date){
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(date||new Date());
+}
 function prepareDays(){
-  availableDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
-  selectedDayIndex=Math.max(0,availableDays.length-1);
+  const dataDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
+  const today=tehranDayKey();
+  const days=new Set(dataDays);
+  days.add(today);
+  availableDays=[...days].sort();
+  const todayIndex=availableDays.indexOf(today);
+  selectedDayIndex=todayIndex>=0?todayIndex:Math.max(0,availableDays.length-1);
   selectedDayKey=availableDays[selectedDayIndex]||null;
   renderDayControls();
 }
@@ -631,6 +640,7 @@ function renderDayControls(){
   $("prevDay").disabled=!has||selectedDayIndex<=0;
   $("nextDay").disabled=!has||selectedDayIndex>=availableDays.length-1;
   $("selectedDayLabel").textContent=has?dayLabel(selectedDayKey):"داده‌ای برای انتخاب روز وجود ندارد";
+  $("selectedDayLabel").classList.toggle("is-today",!!selectedDayKey&&selectedDayKey===tehranDayKey());
   $("firstDayLabel").textContent=has?dayLabel(availableDays[0]):"—";
   $("lastDayLabel").textContent=has?dayLabel(availableDays[availableDays.length-1]):"—";
   $("dayPosition").textContent=has?`${numberFa(selectedDayIndex+1)} از ${numberFa(availableDays.length)}`:"۰ از ۰";
@@ -646,7 +656,10 @@ function selectDay(i){
 function applyFilters(){
   visibleFires=allFires.filter(f=>selectedDayKey&&getDayKey(f)===selectedDayKey);
   renderMap(visibleFires);
-  $("selectedDayCount").textContent=numberFa(visibleFires.length)+" کانونِ نمایش‌داده‌شده";
+  const isToday=!!selectedDayKey&&selectedDayKey===tehranDayKey();
+  $("selectedDayCount").textContent=visibleFires.length
+    ? numberFa(visibleFires.length)+" کانونِ نمایش‌داده‌شده"
+    : (isToday?"هنوز داده‌ای برای امروز نرسیده است":"کانونی ثبت نشده است");
 }
 
 /* ---------- loaders ---------- */
@@ -772,6 +785,20 @@ document.addEventListener("keydown",e=>{
 });
 
 $("daySlider").addEventListener("input",e=>selectDay(Number(e.target.value)));
+/* midnight rollover: move to the new Tehran day automatically */
+let lastTehranDay=tehranDayKey();
+function checkDayRollover(){
+  const now=tehranDayKey();
+  if(now===lastTehranDay)return;
+  lastTehranDay=now;
+  const wasOnLatest=selectedDayIndex>=availableDays.length-1;
+  prepareDays();
+  if(!wasOnLatest&&availableDays.includes(selectedDayKey)){selectDay(availableDays.indexOf(selectedDayKey));}
+  else{applyFilters();}
+}
+setInterval(checkDayRollover,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDayRollover();});
+
 $("prevDay").addEventListener("click",()=>selectDay(selectedDayIndex-1));
 $("nextDay").addEventListener("click",()=>selectDay(selectedDayIndex+1));
 
