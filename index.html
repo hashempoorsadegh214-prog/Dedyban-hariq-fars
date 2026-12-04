@@ -249,6 +249,7 @@ button,input,select{font:inherit}
     <label class="check"><input type="checkbox" id="protectedToggle" checked> مناطق حفاظت‌شده</label>
     <label class="check"><input type="checkbox" id="huntingToggle" checked> مناطق شکارممنوع</label>
     <label class="check"><input type="checkbox" id="fireToggle" checked> کانون‌های حریق</label>
+    <label class="check"><input type="checkbox" id="farsOnlyToggle" checked> فقط کانون‌های داخل مرز فارس</label>
     <div class="layer-line"></div>
     <div class="legend">
       <div class="legend-item"><i class="dot" style="background:#ff2d2d"></i>مرز استان</div>
@@ -336,14 +337,10 @@ const streetLayer=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.pn
 const satelliteLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
   maxZoom:19,attribution:"Tiles © Esri",crossOrigin:true
 });
-const darkLayer=L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
-  maxZoom:19,attribution:"© CARTO",crossOrigin:true
-});
-
-/* night map = default base layer */
-darkLayer.addTo(map);
+/* satellite imagery = default base layer */
+satelliteLayer.addTo(map);
 L.control.layers(
-  {"نقشه تیره":darkLayer,"نقشه ماهواره‌ای":satelliteLayer,"نقشه خیابانی":streetLayer},
+  {"نقشه ماهواره‌ای":satelliteLayer,"نقشه خیابانی":streetLayer},
   {},{collapsed:true,position:"topleft"}
 ).addTo(map);
 
@@ -359,6 +356,7 @@ const huntingLayer=L.geoJSON(null,{
 });
 
 let allFires=[],visibleFires=[],availableDays=[],selectedDayIndex=0,selectedDayKey=null,rangeMode=null;
+let boundaryFeatures=[],boundaryLoaded=false,farsOnly=true;
 let protectedFeatures=[],huntingFeatures=[],protectedLoaded=false,huntingLoaded=false;
 let lastUpdateText="—";
 
@@ -595,6 +593,12 @@ function geometryContains(lat,lng,geometry){
   return false;
 }
 function isInFeatures(lat,lng,features){return features.some(f=>geometryContains(lat,lng,f.geometry))}
+function isInFars(lat,lng){return boundaryLoaded&&isInFeatures(lat,lng,boundaryFeatures)}
+/* the pool of fires the whole UI works on (respects the "inside Fars" setting) */
+function baseFires(){
+  if(!farsOnly||!boundaryLoaded)return allFires;
+  return allFires.filter(f=>{const c=getCoords(f);return c&&isInFars(c.lat,c.lng)});
+}
 function isInProtectedArea(lat,lng){return protectedLoaded&&isInFeatures(lat,lng,protectedFeatures)}
 function isInHuntingArea(lat,lng){return huntingLoaded&&isInFeatures(lat,lng,huntingFeatures)}
 
@@ -650,12 +654,13 @@ function shiftDayKey(key,delta){
 }
 function rangeFires(mode){
   const today=tehranDayKey();
-  if(mode==="today")return allFires.filter(f=>getDayKey(f)===today);
-  if(mode==="24h")return allFires.filter(f=>ageHours(f)<=24);
+  const pool=baseFires();
+  if(mode==="today")return pool.filter(f=>getDayKey(f)===today);
+  if(mode==="24h")return pool.filter(f=>ageHours(f)<=24);
   if(mode==="7d"){
     const keys=new Set();
     for(let i=0;i<7;i++)keys.add(shiftDayKey(today,-i));
-    return allFires.filter(f=>keys.has(getDayKey(f)));
+    return pool.filter(f=>keys.has(getDayKey(f)));
   }
   return [];
 }
@@ -685,7 +690,7 @@ function setRange(mode){
   applyFilters();
 }
 function prepareDays(){
-  const dataDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
+  const dataDays=[...new Set(baseFires().map(getDayKey).filter(Boolean))].sort();
   const today=tehranDayKey();
   const days=new Set(dataDays);
   days.add(today);
@@ -707,7 +712,6 @@ function renderDayControls(){
     $("selectedDayLabel").textContent=RANGE_META[rangeMode].label;
     $("selectedDayLabel").classList.remove("is-today");
     $("selectedDayCount").textContent=numberFa(rangeFires(rangeMode).length)+" کانون";
-    $("prevDay").disabled=true;$("nextDay").disabled=true;slider.disabled=true;
     $("dayPosition").textContent="نمایش بازه‌ای";
     return;
   }
@@ -716,7 +720,7 @@ function renderDayControls(){
   $("firstDayLabel").textContent=has?dayLabel(availableDays[0]):"—";
   $("lastDayLabel").textContent=has?dayLabel(availableDays[availableDays.length-1]):"—";
   $("dayPosition").textContent=has?`${numberFa(selectedDayIndex+1)} از ${numberFa(availableDays.length)}`:"۰ از ۰";
-  $("selectedDayCount").textContent=numberFa(has?allFires.filter(f=>getDayKey(f)===selectedDayKey).length:0)+" کانون";
+  $("selectedDayCount").textContent=numberFa(has?baseFires().filter(f=>getDayKey(f)===selectedDayKey).length:0)+" کانون";
 }
 function selectDay(i){
   if(!availableDays.length)return;
@@ -735,7 +739,7 @@ function applyFilters(){
       : "در این بازه کانونی ثبت نشده است";
     return;
   }
-  visibleFires=allFires.filter(f=>selectedDayKey&&getDayKey(f)===selectedDayKey);
+  visibleFires=baseFires().filter(f=>selectedDayKey&&getDayKey(f)===selectedDayKey);
   renderMap(visibleFires);
   const isToday=!!selectedDayKey&&selectedDayKey===tehranDayKey();
   $("selectedDayCount").textContent=visibleFires.length
@@ -757,6 +761,8 @@ function featureArray(data){
 async function loadBoundary(){
   try{
     const d=await loadJSON(BOUNDARY_URL);
+    boundaryFeatures=featureArray(d);
+    boundaryLoaded=boundaryFeatures.length>0;
     boundaryLayer.addData(d);
     if(boundaryLayer.getBounds().isValid())map.fitBounds(boundaryLayer.getBounds(),{padding:[25,25]});
   }catch(e){console.warn("Boundary:",e)}
@@ -782,7 +788,7 @@ async function loadHuntingAreas(){
 async function loadFires(){
   const data=await loadJSON(FIRE_DATA_URL);
   const fires=Array.isArray(data)?data:(Array.isArray(data.fires)?data.fires:[]);
-  allFires=fires.filter(f=>getCoords(f));
+  allFires=fires.filter(f=>!!getCoords(f));
   applyUpdateStatus(Array.isArray(data)?null:data);
   prepareDays();
   renderRangeCounts();
@@ -901,6 +907,12 @@ $("huntingToggle").addEventListener("change",e=>{
   else map.removeLayer(huntingLayer);
 });
 $("fireToggle").addEventListener("change",()=>renderMap(visibleFires));
+$("farsOnlyToggle").addEventListener("change",e=>{
+  farsOnly=e.target.checked;
+  prepareDays();
+  renderRangeCounts();
+  applyFilters();
+});
 
 $("excelBtn").addEventListener("click",exportExcel);
 $("pngBtn").addEventListener("click",exportPNG);
