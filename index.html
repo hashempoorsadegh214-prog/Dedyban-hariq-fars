@@ -136,6 +136,21 @@ button,input,select{font:inherit}
 }
 .band{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#dfe4e6;white-space:nowrap;flex:none}
 .band .dot{width:11px;height:11px;box-shadow:0 0 0 1px #0006}
+.legendbox .ranges{order:0;flex:none;display:flex;align-items:center;gap:6px}
+.rng{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;
+  background:#262d31;color:#dfe4e6;border:1px solid #454e53;border-radius:999px;
+  padding:4px 10px;font-family:inherit;font-size:10.5px;font-weight:700;line-height:1;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.rng:hover{background:#2f383d;border-color:#5a656b}
+.rng .rng-count{
+  font-size:9.5px;font-weight:800;color:#0f1416;background:#8e9a9f;
+  border-radius:999px;padding:2px 6px;min-width:20px;text-align:center;
+}
+.rng.on{background:#ffd400;border-color:#ffd400;color:#14181a}
+.rng.on .rng-count{background:#14181a;color:#ffd400}
+.rng:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
 
 /* ---------- Footer / day slider ---------- */
 .bottom{position:relative;z-index:750;background:#202629;padding:7px 14px calc(7px + env(safe-area-inset-bottom))}
@@ -175,6 +190,8 @@ button,input,select{font:inherit}
   .legendbox .legendrow{flex-direction:column;align-items:stretch;gap:6px}
   .legendbox .bands{flex-wrap:wrap;gap:5px 12px;overflow:visible;justify-content:center}
   .status-board{order:2;align-self:flex-end}
+  .legendbox .ranges{order:0;justify-content:center;flex-wrap:wrap;gap:5px}
+  .rng{font-size:9.5px;padding:4px 8px}
   .band{font-size:9.5px}
   .bottom{padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
   .daydate{font-size:11.5px}
@@ -247,6 +264,11 @@ button,input,select{font:inherit}
 <section class="legendbox" aria-label="راهنمای زمان شناسایی کانون‌های حریق">
   <h2>راهنمای زمان شناسایی کانون‌های حریق</h2>
   <div class="legendrow">
+  <div class="ranges" role="group" aria-label="بازه نمایش حریق‌ها">
+    <button type="button" class="rng" id="rangeToday" data-range="today" aria-pressed="false">حریق‌های امروز<span class="rng-count" id="rangeTodayCount">۰</span></button>
+    <button type="button" class="rng" id="range24" data-range="24h" aria-pressed="false">حریق‌های ۲۴ ساعت گذشته<span class="rng-count" id="range24Count">۰</span></button>
+    <button type="button" class="rng" id="range7" data-range="7d" aria-pressed="false">حریق‌های ۷ روز گذشته<span class="rng-count" id="range7Count">۰</span></button>
+  </div>
   <div class="status-board" role="status" aria-live="polite">
     <i class="led load" id="statusLed" aria-hidden="true"></i>
     <div class="status-text">
@@ -336,7 +358,7 @@ const huntingLayer=L.geoJSON(null,{
   onEachFeature:(feature,layer)=>bindAreaPopup(feature,layer,"منطقه شکارممنوع")
 });
 
-let allFires=[],visibleFires=[],availableDays=[],selectedDayIndex=0,selectedDayKey=null;
+let allFires=[],visibleFires=[],availableDays=[],selectedDayIndex=0,selectedDayKey=null,rangeMode=null;
 let protectedFeatures=[],huntingFeatures=[],protectedLoaded=false,huntingLoaded=false;
 let lastUpdateText="—";
 
@@ -620,6 +642,48 @@ function renderMap(fires){
 function tehranDayKey(date){
   return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(date||new Date());
 }
+function shiftDayKey(key,delta){
+  const [y,m,d]=key.split("-").map(Number);
+  const dt=new Date(Date.UTC(y,m-1,d,12));
+  dt.setUTCDate(dt.getUTCDate()+delta);
+  return dt.toISOString().slice(0,10);
+}
+function rangeFires(mode){
+  const today=tehranDayKey();
+  if(mode==="today")return allFires.filter(f=>getDayKey(f)===today);
+  if(mode==="24h")return allFires.filter(f=>ageHours(f)<=24);
+  if(mode==="7d"){
+    const keys=new Set();
+    for(let i=0;i<7;i++)keys.add(shiftDayKey(today,-i));
+    return allFires.filter(f=>keys.has(getDayKey(f)));
+  }
+  return [];
+}
+const RANGE_META={
+  today:{label:"حریق‌های امروز"},
+  "24h":{label:"حریق‌های ۲۴ ساعت گذشته"},
+  "7d":{label:"حریق‌های ۷ روز گذشته"}
+};
+function renderRangeCounts(){
+  const map={"today":"rangeTodayCount","24h":"range24Count","7d":"range7Count"};
+  Object.entries(map).forEach(([mode,id])=>{
+    const el=$(id);
+    if(el)el.textContent=numberFa(rangeFires(mode).length);
+  });
+  ["rangeToday","range24","range7"].forEach(id=>{
+    const btn=$(id);
+    if(!btn)return;
+    const on=btn.dataset.range===rangeMode;
+    btn.classList.toggle("on",on);
+    btn.setAttribute("aria-pressed",on?"true":"false");
+  });
+}
+function setRange(mode){
+  rangeMode=(rangeMode===mode)?null:mode;
+  renderRangeCounts();
+  renderDayControls();
+  applyFilters();
+}
 function prepareDays(){
   const dataDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
   const today=tehranDayKey();
@@ -639,6 +703,14 @@ function renderDayControls(){
   slider.disabled=!has;
   $("prevDay").disabled=!has||selectedDayIndex<=0;
   $("nextDay").disabled=!has||selectedDayIndex>=availableDays.length-1;
+  if(rangeMode){
+    $("selectedDayLabel").textContent=RANGE_META[rangeMode].label;
+    $("selectedDayLabel").classList.remove("is-today");
+    $("selectedDayCount").textContent=numberFa(rangeFires(rangeMode).length)+" کانون";
+    $("prevDay").disabled=true;$("nextDay").disabled=true;slider.disabled=true;
+    $("dayPosition").textContent="نمایش بازه‌ای";
+    return;
+  }
   $("selectedDayLabel").textContent=has?dayLabel(selectedDayKey):"داده‌ای برای انتخاب روز وجود ندارد";
   $("selectedDayLabel").classList.toggle("is-today",!!selectedDayKey&&selectedDayKey===tehranDayKey());
   $("firstDayLabel").textContent=has?dayLabel(availableDays[0]):"—";
@@ -648,12 +720,21 @@ function renderDayControls(){
 }
 function selectDay(i){
   if(!availableDays.length)return;
+  if(rangeMode){rangeMode=null;renderRangeCounts();}
   selectedDayIndex=Math.max(0,Math.min(availableDays.length-1,i));
   selectedDayKey=availableDays[selectedDayIndex];
   renderDayControls();
   applyFilters();
 }
 function applyFilters(){
+  if(rangeMode){
+    visibleFires=rangeFires(rangeMode);
+    renderMap(visibleFires);
+    $("selectedDayCount").textContent=visibleFires.length
+      ? numberFa(visibleFires.length)+" کانونِ نمایش‌داده‌شده"
+      : "در این بازه کانونی ثبت نشده است";
+    return;
+  }
   visibleFires=allFires.filter(f=>selectedDayKey&&getDayKey(f)===selectedDayKey);
   renderMap(visibleFires);
   const isToday=!!selectedDayKey&&selectedDayKey===tehranDayKey();
@@ -704,6 +785,7 @@ async function loadFires(){
   allFires=fires.filter(f=>getCoords(f));
   applyUpdateStatus(Array.isArray(data)?null:data);
   prepareDays();
+  renderRangeCounts();
   applyFilters();
 }
 
@@ -785,6 +867,10 @@ document.addEventListener("keydown",e=>{
 });
 
 $("daySlider").addEventListener("input",e=>selectDay(Number(e.target.value)));
+["rangeToday","range24","range7"].forEach(id=>{
+  const btn=$(id);
+  if(btn)btn.addEventListener("click",()=>setRange(btn.dataset.range));
+});
 /* midnight rollover: move to the new Tehran day automatically */
 let lastTehranDay=tehranDayKey();
 function checkDayRollover(){
@@ -793,6 +879,7 @@ function checkDayRollover(){
   lastTehranDay=now;
   const wasOnLatest=selectedDayIndex>=availableDays.length-1;
   prepareDays();
+  renderRangeCounts();
   if(!wasOnLatest&&availableDays.includes(selectedDayKey)){selectDay(availableDays.indexOf(selectedDayKey));}
   else{applyFilters();}
 }
