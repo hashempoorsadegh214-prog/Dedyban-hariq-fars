@@ -2,1353 +2,436 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#e9b91e">
-<title>دیده‌بان هوشمند حریق استان فارس</title>
-
+<title>دیده‌بان حریق استان فارس</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-
 <style>
-:root{
-  --yellow:#e9b91e;
-  --yellow2:#f5ce45;
-  --bg:#17191b;
-  --panel:#222629;
-  --panel2:#292e32;
-  --border:#383e42;
-  --text:#f1f1ed;
-  --muted:#a6adb0;
-  --green:#43c78a;
-  --red:#ef4444;
-  --orange:#f28c28;
-  --blue:#3b9ddd;
-  --purple:#a66bdb;
-}
-
+:root{--yellow:#e9b91e;--bg:#17191b;--panel:#222629;--panel2:#2b3033;--border:#41484c;--text:#f1f1ed;--muted:#a6adb0;--green:#37d68a;--blue:#3da9f5;--purple:#a66bdb}
 *{box-sizing:border-box}
-
-body{
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:Vazirmatn,Tahoma,sans-serif;
-  font-size:13px;
-}
-
-button,select,input{font-family:inherit}
-
-.topbar{
-  min-height:75px;
-  background:var(--yellow);
-  color:#17191b;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:12px 24px;
-  gap:15px;
-  border-bottom:4px solid #b78e12;
-}
-
-.brand{
-  display:flex;
-  align-items:center;
-  gap:13px;
-}
-
-.brand-icon{
-  width:45px;
-  height:45px;
-  border-radius:12px;
-  background:#242729;
-  color:var(--yellow);
-  display:grid;
-  place-items:center;
-  font-size:25px;
-}
-
-.brand h1{
-  font-size:19px;
-  margin:0;
-  font-weight:800;
-}
-
-.brand p{
-  margin:3px 0 0;
-  font-size:11px;
-  font-weight:600;
-}
-
-.system-status{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  font-size:11px;
-  font-weight:700;
-}
-
-.status-dot{
-  width:9px;
-  height:9px;
-  border-radius:50%;
-  background:#168b4e;
-  box-shadow:0 0 0 4px #168b4e22;
-}
-
-.container{
-  max-width:1700px;
-  margin:auto;
-  padding:14px;
-}
-
-.stats{
-  display:grid;
-  grid-template-columns:repeat(4,1fr);
-  gap:10px;
-  margin-bottom:12px;
-}
-
-.stat{
-  background:var(--panel);
-  border:1px solid var(--border);
-  border-right:4px solid var(--yellow);
-  border-radius:8px;
-  padding:12px 15px;
-  min-height:76px;
-}
-
-.stat-label{
-  color:var(--muted);
-  font-size:11px;
-}
-
-.stat-value{
-  font-size:25px;
-  font-weight:800;
-  margin-top:3px;
-  direction:ltr;
-  text-align:right;
-}
-
-.workspace{
-  display:grid;
-  grid-template-columns:260px minmax(0,1fr);
-  gap:12px;
-  align-items:stretch;
-}
-
-.sidebar{
-  display:flex;
-  flex-direction:column;
-  gap:11px;
-}
-
-.panel{
-  background:var(--panel);
-  border:1px solid var(--border);
-  border-radius:8px;
-  overflow:hidden;
-}
-
-.panel-title{
-  padding:11px 13px;
-  background:#2b3033;
-  border-bottom:1px solid var(--border);
-  font-weight:700;
-  color:var(--yellow);
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-
-.panel-body{padding:12px}
-
-.field{
-  margin-bottom:12px;
-}
-
-.field label{
-  display:block;
-  color:var(--muted);
-  font-size:11px;
-  margin-bottom:6px;
-}
-
-.field select,
-.field input{
-  width:100%;
-  background:#171b1e;
-  color:var(--text);
-  border:1px solid #454c50;
-  border-radius:5px;
-  padding:9px;
-  outline:none;
-}
-
-.field select:focus,
-.field input:focus{
-  border-color:var(--yellow);
-}
-
-.check-row{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  margin:10px 0;
-  color:#d5d9da;
-  font-size:12px;
-}
-
-.check-row input{accent-color:var(--yellow)}
-
-.legend-item{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin:9px 0;
-  font-size:11px;
-  color:#d5d9da;
-}
-
-.legend-left{
-  display:flex;
-  align-items:center;
-  gap:8px;
-}
-
-.legend-dot{
-  width:11px;
-  height:11px;
-  border-radius:50%;
-}
-
-.btn{
-  width:100%;
-  padding:9px;
-  border:0;
-  border-radius:5px;
-  background:var(--yellow);
-  color:#17191b;
-  font-weight:800;
-  cursor:pointer;
-}
-
-.btn:hover{background:var(--yellow2)}
-
-.btn.secondary{
-  background:#353c40;
-  color:#fff;
-  border:1px solid #4a5256;
-}
-
-.map-panel{
-  position:relative;
-  min-height:610px;
-  background:#24292c;
-  border:1px solid var(--border);
-  border-radius:8px;
-  overflow:hidden;
-}
-
-.day-control{
-  background:#222629;
-  border:1px solid var(--border);
-  border-radius:8px;
-  padding:11px 14px;
-  margin-bottom:10px;
-}
-.day-control-top{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  flex-wrap:wrap;
-  margin-bottom:8px;
-}
-.day-control-title{color:var(--yellow);font-weight:700}
-.day-control-date{font-weight:800;font-size:14px}
-.day-control-meta{color:var(--muted);font-size:10px}
-.day-control-row{
-  display:grid;
-  grid-template-columns:auto minmax(100px,1fr) auto;
-  align-items:center;
-  gap:10px;
-}
-.day-control button{
-  border:1px solid #4a5256;
-  border-radius:5px;
-  padding:7px 12px;
-  background:#353c40;
-  color:#fff;
-  cursor:pointer;
-  white-space:nowrap;
-}
-.day-control button:disabled{opacity:.35;cursor:not-allowed}
-#daySlider{width:100%;accent-color:var(--yellow);cursor:pointer}
-.day-control-bottom{
-  display:flex;
-  justify-content:space-between;
-  color:var(--muted);
-  font-size:10px;
-  margin-top:5px;
-}
-@media(max-width:560px){
-  .day-control{padding:9px}
-  .day-control-row{gap:5px}
-  .day-control button{padding:7px 8px;font-size:10px}
-  .day-control-date{font-size:12px}
-}
-.map-heading{
-  height:43px;
-  background:#292e32;
-  border-bottom:1px solid var(--border);
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  padding:0 13px;
-}
-
-.map-heading strong{color:var(--yellow)}
-
-.map-heading span{
-  font-size:10px;
-  color:var(--muted);
-}
-
-#map{
-  width:100%;
-  height:570px;
-  background:#d8c98d;
-}
-
-.map-footer{
-  position:absolute;
-  z-index:500;
-  bottom:12px;
-  right:12px;
-  background:#1b2020e8;
-  border:1px solid #59605a;
-  padding:7px 11px;
-  border-radius:5px;
-  color:#eee;
-  font-size:10px;
-  pointer-events:none;
-}
-
-.table-panel{
-  margin-top:12px;
-}
-
-.table-wrap{
-  overflow-x:auto;
-}
-
-table{
-  width:100%;
-  border-collapse:collapse;
-  min-width:720px;
-}
-
-th{
-  background:#292e32;
-  color:var(--yellow);
-  font-weight:600;
-  font-size:11px;
-}
-
-th,td{
-  text-align:right;
-  padding:10px 12px;
-  border-bottom:1px solid var(--border);
-  white-space:nowrap;
-}
-
-td{font-size:11px;color:#d9dede}
-
-tbody tr:hover{
-  background:#343a3e;
-  cursor:pointer;
-}
-
-.badge{
-  display:inline-block;
-  padding:3px 7px;
-  border-radius:4px;
-  background:#3a4145;
-  font-size:10px;
-}
-
-.footer{
-  margin-top:13px;
-  padding:12px;
-  text-align:center;
-  color:var(--muted);
-  font-size:10px;
-  border-top:1px solid var(--border);
-}
-
-#loading{
-  position:absolute;
-  z-index:600;
-  top:55px;
-  left:12px;
-  background:#171b1eeb;
-  padding:9px 13px;
-  border-radius:5px;
-  color:var(--yellow);
-  font-size:11px;
-}
-
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip{
-  background:#242a2d;
-  color:#fff;
-}
-
-.leaflet-popup-content{
-  font-family:Vazirmatn,Tahoma,sans-serif;
-  font-size:12px;
-  line-height:2;
-  min-width:230px;
-}
-
-.popup-title{
-  color:var(--yellow);
-  font-weight:800;
-  border-bottom:1px solid #50575a;
-  padding-bottom:5px;
-  margin-bottom:6px;
-}
-
-.popup-row{
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  border-bottom:1px solid #ffffff12;
-}
-
+html,body{height:100%;width:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:13px Vazirmatn,Tahoma,sans-serif}
+button,input,select{font:inherit}
+.app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+.topbar{min-height:68px;background:var(--yellow);color:#17191b;border-bottom:4px solid #b78e12;padding:7px 18px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.brand-icon{grid-column:1;grid-row:1;font-size:25px;justify-self:start}
+.brand{grid-column:2;grid-row:1;text-align:center}
+.brand h1{font-family:"B Titr","B Titr Bold",Tahoma,sans-serif;font-size:21px;line-height:1.4;margin:0;font-weight:900}
+.brand p{font-size:11px;font-weight:700;margin:1px 0 0}
+.status{grid-column:3;grid-row:1;justify-self:end;font-size:10px;font-weight:700;white-space:nowrap}
+.status:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#168b4e;margin-left:6px}
+.main{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:#d8c98d}
+.leaflet-container{font-family:Vazirmatn,Tahoma,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#242a2d;color:#fff}
+.leaflet-popup-content{font:12px/2 Vazirmatn,Tahoma,sans-serif;min-width:225px}
+.popup-title{color:var(--yellow);font-weight:800;border-bottom:1px solid #50575a;margin-bottom:5px}
+.popup-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ffffff12}
 .popup-row span:first-child{color:#aeb8bb}
-
-.popup-row span:last-child{
-  direction:ltr;
-  text-align:left;
-}
-
-.leaflet-control-layers{
-  background:#222629!important;
-  color:#fff!important;
-  border:1px solid #555!important;
-}
-
-.leaflet-control-zoom a{
-  background:#222629!important;
-  color:var(--yellow)!important;
-  border-color:#555!important;
-}
-
-@media(max-width:850px){
-  .workspace{grid-template-columns:1fr}
-  .sidebar{
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-  .map-panel{grid-row:1}
-  #map{height:470px}
-  .map-panel{min-height:513px}
-}
-
-@media(max-width:560px){
-  .topbar{
-    padding:10px 12px;
-    align-items:flex-start;
-  }
-  .brand h1{font-size:15px}
-  .brand p{font-size:9px}
-  .brand-icon{width:38px;height:38px;font-size:21px}
-  .system-status{font-size:9px}
-  .container{padding:8px}
-  .stats{grid-template-columns:repeat(2,1fr);gap:7px}
-  .stat{min-height:68px;padding:9px}
-  .stat-value{font-size:21px}
-  .sidebar{grid-template-columns:1fr}
-  #map{height:430px}
-  .map-panel{min-height:473px}
+.popup-row span:last-child{direction:ltr;text-align:left}
+.leaflet-control-layers,.leaflet-control-zoom a{background:#222629!important;color:var(--yellow)!important;border-color:#555!important}
+.toolbar{position:absolute;z-index:700;top:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.toolbtn{border:1px solid #555d61;background:#202629ed;color:#fff;border-radius:7px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 8px #0004;font-size:11px}
+.toolbtn:hover,.toolbtn.active{background:var(--yellow);color:#17191b;border-color:var(--yellow)}
+.panel{position:absolute;z-index:800;top:56px;right:12px;width:min(310px,calc(100vw - 24px));max-height:calc(100% - 70px);overflow:auto;background:#202629f5;border:1px solid #596166;border-radius:9px;box-shadow:0 8px 28px #0008;padding:12px;display:none}
+.panel.open{display:block}
+.panel h3{margin:0 0 10px;color:var(--yellow);font-size:13px}
+.field{margin-bottom:10px}
+.field label{display:block;color:#c4cbce;font-size:11px;margin-bottom:5px}
+.field select,.field input{width:100%;background:#171b1e;color:#fff;border:1px solid #4b555a;border-radius:5px;padding:8px;outline:none}
+.check{display:flex;align-items:center;gap:8px;margin:9px 0;color:#e0e4e5;font-size:11px}
+.check input{accent-color:var(--yellow)}
+.actions{display:flex;gap:7px;margin-top:10px}
+.actions button{flex:1}
+.btn{border:0;border-radius:5px;padding:8px;background:var(--yellow);color:#17191b;font-weight:800;cursor:pointer}
+.btn.secondary{background:#3b4449;color:#fff;border:1px solid #596166}
+.layer-line{height:1px;background:#465055;margin:10px 0}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin-top:9px}
+.legend-item{font-size:10px;color:#e1e5e6;display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.info-badge{position:absolute;z-index:650;left:12px;top:12px;background:#1b2020e8;border:1px solid #59605a;padding:7px 10px;border-radius:6px;color:#eee;font-size:10px;pointer-events:none}
+.bottom{position:relative;z-index:750;background:#202629;border-top:1px solid #495156;padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+.daytop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
+.daytitle{color:var(--yellow);font-weight:800;font-size:11px}
+.daydate{font-weight:800;font-size:13px}
+.daymeta{font-size:10px;color:var(--muted)}
+.dayrow{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:9px;align-items:center}
+.dayrow button{border:1px solid #4b555a;border-radius:5px;background:#353e43;color:#fff;padding:6px 10px;cursor:pointer;font-size:10px}
+.dayrow button:disabled{opacity:.35;cursor:not-allowed}
+#daySlider{width:100%;accent-color:var(--yellow)}
+.daybottom{display:flex;justify-content:space-between;color:var(--muted);font-size:9px;margin-top:3px}
+.leaflet-tooltip{font-family:Vazirmatn,Tahoma,sans-serif}
+@media(max-width:600px){
+ .topbar{min-height:60px;padding:5px 8px;grid-template-columns:25px 1fr auto;gap:5px}
+ .brand-icon{font-size:20px}.brand{grid-column:2;text-align:center}.brand h1{font-size:15px}.brand p{font-size:9px}
+ .status{grid-column:3;font-size:8px}
+ .toolbar{top:8px;right:8px;gap:5px}.toolbtn{padding:7px 8px;font-size:10px}
+ .panel{top:49px;right:8px;max-height:calc(100% - 58px)}
+ .info-badge{left:8px;top:8px;font-size:9px;padding:6px}
+ .bottom{padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+ .daydate{font-size:11px}.dayrow{gap:5px}.dayrow button{padding:6px 7px}
 }
 </style>
 </head>
-
 <body>
-
+<div class="app">
 <header class="topbar">
+  <div class="brand-icon">🔥</div>
   <div class="brand">
-    <div class="brand-icon">🔥</div>
-    <div>
-      <h1>دیده‌بان هوشمند حریق استان فارس</h1>
-      <p>سامانه پایش و شناسایی کانون‌های آتش‌سوزی</p>
-    </div>
+    <h1>دیده‌بان حریق استان فارس</h1>
+    <p>پایش و شناسایی کانون‌های آتش‌سوزی با استفاده از داده‌های سنجش از دور</p>
   </div>
-
-  <div class="system-status">
-    <span class="status-dot"></span>
-    <span id="systemStatus">در حال دریافت اطلاعات</span>
-  </div>
+  <div class="status" id="systemStatus">در حال دریافت اطلاعات</div>
 </header>
 
-<main class="container">
+<main class="main">
+  <div id="map" aria-label="نقشه کانون‌های حریق استان فارس"></div>
+  <div class="toolbar">
+    <button class="toolbtn" id="filterBtn" type="button">فیلترها</button>
+    <button class="toolbtn" id="layersBtn" type="button">لایه‌ها</button>
+    <button class="toolbtn" id="locateBtn" type="button">موقعیت من</button>
+    <button class="toolbtn" id="excelBtn" type="button">خروجی Excel</button>
+    <button class="toolbtn" id="pngBtn" type="button">تصویر نقشه</button>
+  </div>
 
-  <section class="stats">
-    <div class="stat">
-      <div class="stat-label">کانون‌های روز انتخاب‌شده</div>
-      <div class="stat-value" id="count24">۰</div>
+  <section class="panel" id="filterPanel">
+    <h3>فیلتر رخدادها</h3>
+    <div class="field"><label for="satFilter">ماهواره</label>
+      <select id="satFilter">
+        <option value="all">همه ماهواره‌ها</option>
+        <option value="NOAA-20">NOAA-20</option>
+        <option value="NOAA-21">NOAA-21</option>
+        <option value="SNPP">Suomi NPP</option>
+        <option value="MODIS">MODIS</option>
+      </select>
     </div>
-
-    <div class="stat">
-      <div class="stat-label">کانون‌های ۵ روز منتهی به روز انتخابی</div>
-      <div class="stat-value" id="count5">۰</div>
+    <div class="field"><label for="confidenceFilter">حداقل اطمینان</label>
+      <select id="confidenceFilter">
+        <option value="all">همه موارد</option>
+        <option value="nominal">اطمینان متوسط و بالا</option>
+        <option value="high">اطمینان بالا</option>
+      </select>
     </div>
-
-    <div class="stat">
-      <div class="stat-label">کانون‌های مناطق حفاظت‌شده</div>
-      <div class="stat-value" id="protectedCount">۰</div>
+    <div class="field"><label for="searchInput">جست‌وجوی مختصات یا شناسه</label>
+      <input id="searchInput" type="text" placeholder="مختصات یا شناسه...">
     </div>
-
-    <div class="stat">
-      <div class="stat-label">کل کانون‌های بارگذاری‌شده</div>
-      <div class="stat-value" id="totalCount">۰</div>
+    <label class="check"><input type="checkbox" id="protectedOnly"> فقط مناطق حفاظت‌شده</label>
+    <label class="check"><input type="checkbox" id="huntingOnly"> فقط مناطق شکارممنوع</label>
+    <div class="actions">
+      <button class="btn" id="applyFilters">اعمال</button>
+      <button class="btn secondary" id="resetFilters">پاک‌کردن</button>
     </div>
-  </section>
-
-  <section class="workspace">
-
-    <aside class="sidebar">
-
-      <div class="panel">
-        <div class="panel-title">فیلتر رخدادها</div>
-        <div class="panel-body">
-
-          <div class="field">
-            <label>ماهواره</label>
-            <select id="satFilter">
-              <option value="all">همه ماهواره‌ها</option>
-              <option value="NOAA-20">NOAA-20</option>
-              <option value="NOAA-21">NOAA-21</option>
-              <option value="SNPP">Suomi NPP</option>
-              <option value="MODIS">MODIS</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label>حداقل اطمینان</label>
-            <select id="confidenceFilter">
-              <option value="all">همه موارد</option>
-              <option value="nominal">اطمینان متوسط و بالا</option>
-              <option value="high">اطمینان بالا</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label>جست‌وجوی مختصات یا شناسه</label>
-            <input id="searchInput" type="text" placeholder="مختصات یا شناسه...">
-          </div>
-
-          <label class="check-row">
-            <input type="checkbox" id="protectedOnly">
-            فقط مناطق حفاظت‌شده
-          </label>
-
-          <button class="btn" id="applyFilters">اعمال فیلترها</button>
-          <button class="btn secondary" id="resetFilters" style="margin-top:7px">
-            پاک کردن فیلترها
-          </button>
-
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">راهنمای زمان شناسایی</div>
-        <div class="panel-body">
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#ff2525"></span>
-              کمتر از ۱ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#ff6b22"></span>
-              ۱ تا ۳ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#ffbd24"></span>
-              ۳ تا ۶ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#ffe45c"></span>
-              ۶ تا ۱۲ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#3da9f5"></span>
-              ۱۲ تا ۲۴ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#a66bdb"></span>
-              ۲۴ تا ۴۸ ساعت
-            </div>
-          </div>
-
-          <div class="legend-item">
-            <div class="legend-left">
-              <span class="legend-dot" style="background:#a3a9ad"></span>
-              ۴۸ ساعت تا ۵ روز
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">لایه‌های نقشه</div>
-        <div class="panel-body">
-
-          <label class="check-row">
-            <input type="checkbox" id="boundaryToggle" checked>
-            مرز استان فارس
-          </label>
-
-          <label class="check-row">
-            <input type="checkbox" id="protectedToggle" checked>
-            مناطق حفاظت‌شده
-          </label>
-
-          <label class="check-row">
-            <input type="checkbox" id="fireToggle" checked>
-            کانون‌های حریق
-          </label>
-
-          <button class="btn secondary" id="locateBtn">موقعیت فعلی من</button>
-
-        </div>
-      </div>
-
-    </aside>
-
-    <section class="map-panel">
-
-      <div class="day-control" aria-label="انتخاب روز نمایش کانون‌های حریق">
-        <div class="day-control-top">
-          <span class="day-control-title">انتخاب روز رخدادها</span>
-          <span class="day-control-date" id="selectedDayLabel">در حال دریافت روزها...</span>
-          <span class="day-control-meta" id="selectedDayCount">۰ کانون</span>
-        </div>
-        <div class="day-control-row">
-          <button type="button" id="prevDay" disabled>روز قبل</button>
-          <input type="range" id="daySlider" min="0" max="0" value="0" step="1" disabled aria-label="انتخاب روز">
-          <button type="button" id="nextDay" disabled>روز بعد</button>
-        </div>
-        <div class="day-control-bottom">
-          <span id="firstDayLabel">—</span>
-          <span id="dayPosition">۰ از ۰</span>
-          <span id="lastDayLabel">—</span>
-        </div>
-      </div>
-
-      <div class="map-heading">
-        <strong>نقشه پایش کانون‌های حریق فارس</strong>
-        <span id="mapCount">۰ کانون</span>
-      </div>
-
-      <div id="map"></div>
-      <div id="loading">در حال بارگذاری نقشه و داده‌ها...</div>
-
-      <div class="map-footer">
-        منبع رخدادها: NASA FIRMS | نقشه: OpenStreetMap
-      </div>
-
-    </section>
-
-  </section>
-
-  <section class="panel table-panel">
-    <div class="panel-title">
-      <span>آخرین کانون‌های شناسایی‌شده</span>
-      <span id="tableCount">۰ رخداد</span>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>تاریخ شمسی</th>
-            <th>ساعت ایران</th>
-            <th>عرض جغرافیایی</th>
-            <th>طول جغرافیایی</th>
-            <th>ماهواره</th>
-            <th>FRP</th>
-            <th>اطمینان</th>
-            <th>زمان سپری‌شده</th>
-          </tr>
-        </thead>
-        <tbody id="fireTable">
-          <tr>
-            <td colspan="8" style="text-align:center">
-              در انتظار دریافت داده‌ها...
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="layer-line"></div>
+    <h3>راهنمای زمان شناسایی</h3>
+    <div class="legend">
+      <div class="legend-item"><i class="dot" style="background:#ff2525"></i>کمتر از ۱ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#ff6b22"></i>۱ تا ۳ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#ffbd24"></i>۳ تا ۶ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#ffe45c"></i>۶ تا ۱۲ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#3da9f5"></i>۱۲ تا ۲۴ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#a66bdb"></i>۲۴ تا ۴۸ ساعت</div>
+      <div class="legend-item"><i class="dot" style="background:#a3a9ad"></i>۴۸ ساعت تا ۵ روز</div>
     </div>
   </section>
 
-  <footer class="footer">
-    دیده‌بان هوشمند حریق استان فارس
-    <br>
-    سامانه پایش ماهواره‌ای کانون‌های آتش‌سوزی
-    <br>
-    داده‌های شناسایی حریق: NASA FIRMS
-    <span id="lastUpdate"></span>
-  </footer>
+  <section class="panel" id="layersPanel">
+    <h3>کنترل لایه‌های نقشه</h3>
+    <label class="check"><input type="checkbox" id="boundaryToggle" checked> مرز استان فارس</label>
+    <label class="check"><input type="checkbox" id="protectedToggle" checked> مناطق حفاظت‌شده</label>
+    <label class="check"><input type="checkbox" id="huntingToggle" checked> مناطق شکارممنوع</label>
+    <label class="check"><input type="checkbox" id="fireToggle" checked> کانون‌های حریق</label>
+    <div class="layer-line"></div>
+    <div class="legend">
+      <div class="legend-item"><i class="dot" style="background:#e9b91e"></i>مرز استان</div>
+      <div class="legend-item"><i class="dot" style="background:#37d68a"></i>حفاظت‌شده</div>
+      <div class="legend-item"><i class="dot" style="background:#38bdf8"></i>شکارممنوع</div>
+    </div>
+  </section>
 
+  <div class="info-badge" id="mapInfo">۰ کانون | آخرین به‌روزرسانی: —</div>
+  <div id="loading" class="info-badge" style="top:52px;left:12px;right:auto">در حال بارگذاری داده‌ها...</div>
 </main>
 
+<footer class="bottom">
+  <div class="daytop">
+    <span class="daytitle">انتخاب روز رخدادها</span>
+    <span class="daydate" id="selectedDayLabel">در حال دریافت روزها...</span>
+    <span class="daymeta" id="selectedDayCount">۰ کانون</span>
+  </div>
+  <div class="dayrow">
+    <button type="button" id="prevDay" disabled>روز قبل</button>
+    <input type="range" id="daySlider" min="0" max="0" value="0" step="1" disabled aria-label="انتخاب روز">
+    <button type="button" id="nextDay" disabled>روز بعد</button>
+  </div>
+  <div class="daybottom">
+    <span id="firstDayLabel">—</span><span id="dayPosition">۰ از ۰</span><span id="lastDayLabel">—</span>
+  </div>
+</footer>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script>
-const FIRE_DATA_URL = "./fires.json";
-const BOUNDARY_URL = "./fars.json";
-const PROTECTED_URL = "./protected_areas.json";
+"use strict";
+const FIRE_DATA_URL="./fires.json";
+const BOUNDARY_URL="./fars.json";
+const PROTECTED_URL="./protected_areas.json";
+const HUNTING_URL="./hunting_banned.json";
 
-const map = L.map("map",{
-  zoomControl:true,
-  preferCanvas:true
-}).setView([29.6,53.0],7);
-
-const streetLayer = L.tileLayer(
-  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-  {
-    maxZoom:19,
-    attribution:"© OpenStreetMap"
-  }
-);
-
-const satelliteLayer = L.tileLayer(
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-  {
-    maxZoom:19,
-    attribution:"Tiles © Esri"
-  }
-);
-
-const darkLayer = L.tileLayer(
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  {
-    maxZoom:19,
-    attribution:"© CARTO"
-  }
-);
-
+const map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([29.6,53.0],7);
+const streetLayer=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap",crossOrigin:true});
+const satelliteLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles © Esri",crossOrigin:true});
+const darkLayer=L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© CARTO",crossOrigin:true});
 streetLayer.addTo(map);
+L.control.layers({"نقشه خیابانی":streetLayer,"نقشه ماهواره‌ای":satelliteLayer,"نقشه تیره":darkLayer},{},{collapsed:true}).addTo(map);
 
-L.control.layers({
-  "نقشه خیابانی":streetLayer,
-  "نقشه ماهواره‌ای":satelliteLayer,
-  "نقشه تیره":darkLayer
-},{},{collapsed:true}).addTo(map);
-
-const fireLayer = L.layerGroup().addTo(map);
-const boundaryLayer = L.geoJSON(null,{
-  style:{
-    color:"#e9b91e",
-    weight:3,
-    fill:false,
-    opacity:1
-  }
-}).addTo(map);
-
-const protectedLayer = L.geoJSON(null,{
-  style:{
-    color:"#37d68a",
-    weight:1.5,
-    fillColor:"#37d68a",
-    fillOpacity:0.13
-  },
-  onEachFeature:(feature,layer)=>{
-    const p=feature.properties||{};
-    const name=p.name||p.NAME||p.Name||"منطقه حفاظت‌شده";
-    layer.bindPopup(`<b>${escapeHTML(name)}</b>`);
-  }
+const fireLayer=L.layerGroup().addTo(map);
+const boundaryLayer=L.geoJSON(null,{style:{color:"#e9b91e",weight:3,fill:false,opacity:1}}).addTo(map);
+const protectedLayer=L.geoJSON(null,{
+  style:{color:"#37d68a",weight:1.8,fillColor:"#37d68a",fillOpacity:.13},
+  onEachFeature:(feature,layer)=>bindAreaPopup(feature,layer,"منطقه حفاظت‌شده")
 });
+const huntingLayer=L.geoJSON(null,{
+  style:{color:"#38bdf8",weight:2,fillColor:"#38bdf8",fillOpacity:.12,dashArray:"6 4"},
+  onEachFeature:(feature,layer)=>bindAreaPopup(feature,layer,"منطقه شکارممنوع")
+});
+let allFires=[],visibleFires=[],availableDays=[],selectedDayIndex=0,selectedDayKey=null;
+let protectedFeatures=[],huntingFeatures=[],protectedLoaded=false,huntingLoaded=false;
 
-let allFires=[];
-let visibleFires=[];
-let availableDays=[];
-let selectedDayIndex=0;
-let selectedDayKey=null;
-let protectedData=null;
-let protectedFeatures=[];
-let protectedLoaded=false;
-
-function escapeHTML(value){
-  return String(value??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[c]);
-}
-
-function numberFa(value){
-  return Number(value||0).toLocaleString("fa-IR");
-}
-
+function $(id){return document.getElementById(id)}
+function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function numberFa(value){return Number(value||0).toLocaleString("fa-IR")}
 function getCoords(f){
-  const lat=Number(f.latitude??f.lat);
-  const lng=Number(f.longitude??f.lng??f.lon);
-
-  if(!Number.isFinite(lat)||!Number.isFinite(lng))return null;
-  if(lat<20||lat>40||lng<40||lng>65)return null;
-
+  const lat=Number(f.latitude??f.lat),lng=Number(f.longitude??f.lng??f.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<20||lat>40||lng<40||lng>65)return null;
   return {lat,lng};
 }
-
-function getSatellite(f){
-  return String(
-    f.satellite||f.satellite_name||f.instrument||f.source||"نامشخص"
-  ).toUpperCase();
-}
-
-function getConfidence(f){
-  return String(f.confidence??f.confidence_level??"").toLowerCase();
-}
-
+function getSatellite(f){return String(f.satellite||f.satellite_name||f.instrument||f.source||"نامشخص").toUpperCase()}
+function getConfidence(f){return String(f.confidence??f.confidence_level??"").toLowerCase().trim()}
 function getUTCDate(f){
-  const value=f.acq_datetime_utc;
-
-  if(value){
-    const d=new Date(value);
-    if(!isNaN(d))return d;
-  }
-
-  if(f.acq_date!==undefined && f.acq_time!==undefined){
-    const date=String(f.acq_date).replaceAll("-","");
-    const time=String(f.acq_time).padStart(4,"0");
+  if(f.acq_datetime_utc){const d=new Date(f.acq_datetime_utc);if(!isNaN(d))return d}
+  if(f.acq_date!==undefined&&f.acq_time!==undefined){
+    const date=String(f.acq_date).replaceAll("-",""),time=String(f.acq_time).padStart(4,"0");
     if(/^\d{8}$/.test(date)&&/^\d{4}$/.test(time)){
-      const d=new Date(
-        `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T${time.slice(0,2)}:${time.slice(2,4)}:00Z`
-      );
+      const d=new Date(`${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T${time.slice(0,2)}:${time.slice(2,4)}:00Z`);
       if(!isNaN(d))return d;
     }
   }
-
-  if(f.acq_datetime_local){
-    const d=new Date(f.acq_datetime_local);
-    if(!isNaN(d))return d;
-  }
-
+  if(f.acq_datetime_local){const d=new Date(f.acq_datetime_local);if(!isNaN(d))return d}
   return null;
 }
-
-function ageHours(f){
-  const d=getUTCDate(f);
-  if(!d)return Infinity;
-  return Math.max(0,(Date.now()-d.getTime())/3600000);
-}
-
-function ageColor(hours){
-  if(hours<1)return "#ff2525";
-  if(hours<3)return "#ff6b22";
-  if(hours<6)return "#ffbd24";
-  if(hours<12)return "#ffe45c";
-  if(hours<24)return "#3da9f5";
-  if(hours<48)return "#a66bdb";
-  return "#a3a9ad";
-}
-
-function ageText(hours){
-  if(!Number.isFinite(hours))return "نامشخص";
-  if(hours<1)return "کمتر از ۱ ساعت";
-  if(hours<24)return `${Math.floor(hours)} ساعت`;
-  if(hours<48)return "۱ تا ۲ روز";
-  return `${Math.floor(hours/24)} روز`;
-}
-
+function ageHours(f){const d=getUTCDate(f);return d?Math.max(0,(Date.now()-d.getTime())/3600000):Infinity}
+function ageColor(h){if(h<1)return "#ff2525";if(h<3)return "#ff6b22";if(h<6)return "#ffbd24";if(h<12)return "#ffe45c";if(h<24)return "#3da9f5";if(h<48)return "#a66bdb";return "#a3a9ad"}
+function ageText(h){if(!Number.isFinite(h))return "نامشخص";if(h<1)return "کمتر از ۱ ساعت";if(h<24)return `${Math.floor(h)} ساعت`;if(h<48)return "۱ تا ۲ روز";return `${Math.floor(h/24)} روز`}
 function getDayKey(f){
-  const localDateValue=String(f.local_date||"").trim();
-  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(localDateValue))return localDateValue;
-
-  const date=getUTCDate(f);
-  if(!date)return null;
-
-  return new Intl.DateTimeFormat("en-CA",{
-    timeZone:"Asia/Tehran",
-    year:"numeric",
-    month:"2-digit",
-    day:"2-digit"
-  }).format(date);
+  const v=String(f.local_date||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;
+  const d=getUTCDate(f);if(!d)return null;
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
 }
-
-function dayLabel(dayKey){
-  if(!dayKey)return "—";
-  const dayFires=allFires.filter(f=>getDayKey(f)===dayKey);
-  const jalali=dayFires.find(f=>f.local_date_jalali)?.local_date_jalali;
-  if(jalali)return jalali;
-
-  const [year,month,day]=dayKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{
-    year:"numeric",month:"2-digit",day:"2-digit",
-    timeZone:"UTC"
-  }).format(new Date(Date.UTC(year,month-1,day,12)));
+function dayLabel(key){
+  if(!key)return "—";
+  const item=allFires.find(f=>getDayKey(f)===key&&f.local_date_jalali);
+  if(item)return item.local_date_jalali;
+  const [y,m,d]=key.split("-").map(Number);
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"}).format(new Date(Date.UTC(y,m-1,d,12)));
 }
-
 function prepareDays(){
   availableDays=[...new Set(allFires.map(getDayKey).filter(Boolean))].sort();
-  if(!availableDays.length){
-    selectedDayIndex=0;
-    selectedDayKey=null;
-  }else{
-    selectedDayIndex=availableDays.length-1;
-    selectedDayKey=availableDays[selectedDayIndex];
-  }
+  selectedDayIndex=Math.max(0,availableDays.length-1);
+  selectedDayKey=availableDays[selectedDayIndex]||null;
   renderDayControls();
 }
-
 function renderDayControls(){
-  const slider=document.getElementById("daySlider");
-  const prev=document.getElementById("prevDay");
-  const next=document.getElementById("nextDay");
-  const hasDays=availableDays.length>0;
-
-  slider.min="0";
-  slider.max=String(Math.max(0,availableDays.length-1));
-  slider.value=String(selectedDayIndex);
-  slider.disabled=!hasDays;
-  prev.disabled=!hasDays||selectedDayIndex<=0;
-  next.disabled=!hasDays||selectedDayIndex>=availableDays.length-1;
-
-  const label=hasDays?dayLabel(selectedDayKey):"داده‌ای برای انتخاب روز وجود ندارد";
-  document.getElementById("selectedDayLabel").textContent=label;
-  document.getElementById("firstDayLabel").textContent=hasDays?dayLabel(availableDays[0]):"—";
-  document.getElementById("lastDayLabel").textContent=hasDays?dayLabel(availableDays[availableDays.length-1]):"—";
-  document.getElementById("dayPosition").textContent=hasDays
-    ?`${numberFa(selectedDayIndex+1)} از ${numberFa(availableDays.length)}`:"۰ از ۰";
-  const count=hasDays?allFires.filter(f=>getDayKey(f)===selectedDayKey).length:0;
-  document.getElementById("selectedDayCount").textContent=numberFa(count)+" کانون";
+  const has=availableDays.length>0,slider=$("daySlider");
+  slider.min="0";slider.max=String(Math.max(0,availableDays.length-1));slider.value=String(selectedDayIndex);slider.disabled=!has;
+  $("prevDay").disabled=!has||selectedDayIndex<=0;$("nextDay").disabled=!has||selectedDayIndex>=availableDays.length-1;
+  $("selectedDayLabel").textContent=has?dayLabel(selectedDayKey):"داده‌ای برای انتخاب روز وجود ندارد";
+  $("firstDayLabel").textContent=has?dayLabel(availableDays[0]):"—";
+  $("lastDayLabel").textContent=has?dayLabel(availableDays[availableDays.length-1]):"—";
+  $("dayPosition").textContent=has?`${numberFa(selectedDayIndex+1)} از ${numberFa(availableDays.length)}`:"۰ از ۰";
+  $("selectedDayCount").textContent=numberFa(has?allFires.filter(f=>getDayKey(f)===selectedDayKey).length:0)+" کانون";
 }
-
-function selectDay(index){
+function selectDay(i){
   if(!availableDays.length)return;
-  selectedDayIndex=Math.max(0,Math.min(availableDays.length-1,index));
-  selectedDayKey=availableDays[selectedDayIndex];
-  renderDayControls();
-  updateStats();
-  applyFilters();
+  selectedDayIndex=Math.max(0,Math.min(availableDays.length-1,i));selectedDayKey=availableDays[selectedDayIndex];
+  renderDayControls();applyFilters();
 }
+function localDate(f){return f.local_date_jalali||f.local_date||"—"}
+function localTime(f){return f.local_time_jalali||(f.acq_datetime_local?String(f.acq_datetime_local).slice(11,16):"—")}
 
-function localDate(f){ 
-  return f.local_date_jalali||f.local_date||"—";
+function bindAreaPopup(feature,layer,fallback){
+  const p=feature.properties||{};
+  const name=p.name||p.NAME||p.Name||p.title||p.Title||fallback;
+  const props=Object.entries(p).filter(([k,v])=>v!==null&&v!==""&&typeof v!=="object").slice(0,12);
+  layer.bindPopup(`<div class="popup-title">${escapeHTML(name)}</div>${props.map(([k,v])=>`<div class="popup-row"><span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span></div>`).join("")}`);
 }
-
-function localTime(f){
-  return f.local_time_jalali||
-    (f.acq_datetime_local?String(f.acq_datetime_local).slice(11,16):"—");
-}
-
-function isInProtectedArea(lat,lng){
-  if(!protectedLoaded||!protectedFeatures.length)return false;
-
-  const point=L.latLng(lat,lng);
-
-  return protectedFeatures.some(feature=>{
-    try{
-      const layer=L.geoJSON(feature);
-      return layer.getLayers().some(item=>{
-        if(item.getBounds && item.getBounds().isValid()){
-          return item.getBounds().contains(point) &&
-            item.getLatLngs &&
-            isPointInsideGeometry(lat,lng,feature.geometry);
-        }
-        return false;
-      });
-    }catch(e){
-      return false;
-    }
-  });
-}
-
-function isPointInsideGeometry(lat,lng,geometry){
+function geometryContains(lat,lng,geometry){
   if(!geometry)return false;
-
   const point=[lng,lat];
-
   function inRing(ring){
     let inside=false;
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-      const xi=ring[i][0],yi=ring[i][1];
-      const xj=ring[j][0],yj=ring[j][1];
-
-      const intersect=((yi>point[1])!==(yj>point[1]))&&
-        (point[0]<(xj-xi)*(point[1]-yi)/(yj-yi+1e-12)+xi);
-
-      if(intersect)inside=!inside;
+      const [xi,yi]=ring[i],[xj,yj]=ring[j];
+      if(((yi>point[1])!==(yj>point[1]))&&(point[0]<(xj-xi)*(point[1]-yi)/(yj-yi+1e-12)+xi))inside=!inside;
     }
     return inside;
   }
-
-  function polygonContains(poly){
-    if(!poly.length||!inRing(poly[0]))return false;
-    for(let i=1;i<poly.length;i++){
-      if(inRing(poly[i]))return false;
-    }
-    return true;
-  }
-
-  if(geometry.type==="Polygon"){
-    return polygonContains(geometry.coordinates);
-  }
-
-  if(geometry.type==="MultiPolygon"){
-    return geometry.coordinates.some(polygonContains);
-  }
-
-  if(geometry.type==="GeometryCollection"){
-    return geometry.geometries.some(g=>isPointInsideGeometry(lat,lng,g));
-  }
-
+  function polygon(poly){if(!poly?.length||!inRing(poly[0]))return false;for(let i=1;i<poly.length;i++)if(inRing(poly[i]))return false;return true}
+  if(geometry.type==="Polygon")return polygon(geometry.coordinates);
+  if(geometry.type==="MultiPolygon")return geometry.coordinates.some(polygon);
+  if(geometry.type==="GeometryCollection")return (geometry.geometries||[]).some(g=>geometryContains(lat,lng,g));
   return false;
 }
-
-function popupHTML(f,coords){
-  const hours=ageHours(f);
-  const protectedArea=isInProtectedArea(coords.lat,coords.lng);
-
+function isInFeatures(lat,lng,features){return features.some(f=>geometryContains(lat,lng,f.geometry))}
+function isInProtectedArea(lat,lng){return protectedLoaded&&isInFeatures(lat,lng,protectedFeatures)}
+function isInHuntingArea(lat,lng){return huntingLoaded&&isInFeatures(lat,lng,huntingFeatures)}
+function popupHTML(f,c){
   const fields=[
-    ["شناسه",f.id||f.fid||f.detection_id||"—"],
-    ["تاریخ شمسی",localDate(f)],
-    ["ساعت ایران",localTime(f)],
-    ["تاریخ UTC",f.acq_date||"—"],
-    ["ساعت UTC",f.acq_time??"—"],
-    ["ماهواره",getSatellite(f)],
-    ["حسگر",f.instrument||"—"],
-    ["FRP",f.frp??"—"],
-    ["Brightness",f.brightness??"—"],
-    ["اطمینان",f.confidence??"—"],
-    ["زمان سپری‌شده",ageText(hours)],
-    ["مناطق حفاظت‌شده",protectedArea?"بله":"خیر"],
-    ["مختصات",`${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`]
+    ["شناسه",f.id||f.fid||f.detection_id||"—"],["تاریخ شمسی",localDate(f)],["ساعت ایران",localTime(f)],
+    ["تاریخ UTC",f.acq_date||"—"],["ساعت UTC",f.acq_time??"—"],["ماهواره",getSatellite(f)],
+    ["حسگر",f.instrument||"—"],["FRP",f.frp??"—"],["Brightness",f.brightness??"—"],
+    ["اطمینان",f.confidence??"—"],["زمان سپری‌شده",ageText(ageHours(f))],
+    ["مناطق حفاظت‌شده",isInProtectedArea(c.lat,c.lng)?"بله":"خیر"],
+    ["مناطق شکارممنوع",isInHuntingArea(c.lat,c.lng)?"بله":"خیر"],
+    ["مختصات",`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`]
   ];
-
-  return `
-    <div class="popup-title">اطلاعات کانون حریق</div>
-    ${fields.map(([k,v])=>`
-      <div class="popup-row">
-        <span>${escapeHTML(k)}</span>
-        <span>${escapeHTML(v)}</span>
-      </div>
-    `).join("")}
-    <div style="margin-top:7px">
-      <a target="_blank" rel="noopener"
-         href="https://www.google.com/maps?q=${coords.lat},${coords.lng}"
-         style="color:#e9b91e">
-         مشاهده در Google Maps
-      </a>
-    </div>
-  `;
+  return `<div class="popup-title">اطلاعات کانون حریق</div>${fields.map(([k,v])=>`<div class="popup-row"><span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span></div>`).join("")}
+  <div style="margin-top:7px"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${c.lat},${c.lng}" style="color:#e9b91e">مشاهده در Google Maps</a></div>`;
 }
-
 function renderMap(fires){
   fireLayer.clearLayers();
-
-  if(document.getElementById("fireToggle").checked){
-    fires.forEach(f=>{
-      const c=getCoords(f);
-      if(!c)return;
-
-      const color=ageColor(ageHours(f));
-
-      const marker=L.circleMarker([c.lat,c.lng],{
-        radius:6,
-        color:"#17191b",
-        weight:1,
-        fillColor:color,
-        fillOpacity:0.95
-      });
-
-      marker.bindPopup(popupHTML(f,c));
-      marker.addTo(fireLayer);
-    });
-  }
-
-  document.getElementById("mapCount").textContent=
-    numberFa(fires.length)+" کانون";
+  if($("fireToggle").checked)fires.forEach(f=>{
+    const c=getCoords(f);if(!c)return;
+    L.circleMarker([c.lat,c.lng],{radius:6,color:"#17191b",weight:1,fillColor:ageColor(ageHours(f)),fillOpacity:.95})
+      .bindPopup(popupHTML(f,c)).addTo(fireLayer);
+  });
+  $("mapInfo").textContent=`${numberFa(fires.length)} کانون | آخرین به‌روزرسانی: ${$("lastUpdateValue")?.textContent||"—"}`;
 }
-
-function renderTable(fires){
-  const tbody=document.getElementById("fireTable");
-
-  const sorted=[...fires].sort((a,b)=>ageHours(a)-ageHours(b));
-
-  const rows=sorted.slice(0,100);
-
-  if(!rows.length){
-    tbody.innerHTML=`<tr><td colspan="8" style="text-align:center">رخدادی با این فیلترها پیدا نشد.</td></tr>`;
-  }else{
-    tbody.innerHTML=rows.map((f,index)=>{
-      const c=getCoords(f);
-      if(!c)return "";
-
-      return `
-        <tr data-index="${index}">
-          <td>${escapeHTML(localDate(f))}</td>
-          <td>${escapeHTML(localTime(f))}</td>
-          <td>${c.lat.toFixed(4)}</td>
-          <td>${c.lng.toFixed(4)}</td>
-          <td>${escapeHTML(getSatellite(f))}</td>
-          <td>${escapeHTML(f.frp??"—")}</td>
-          <td>${escapeHTML(f.confidence??"—")}</td>
-          <td><span class="badge">${escapeHTML(ageText(ageHours(f)))}</span></td>
-        </tr>
-      `;
-    }).join("");
-
-    [...tbody.querySelectorAll("tr[data-index]")].forEach((row,index)=>{
-      row.addEventListener("click",()=>{
-        const f=rows[index];
-        const c=getCoords(f);
-        if(!c)return;
-        map.setView([c.lat,c.lng],12);
-        fireLayer.eachLayer(marker=>{
-          if(marker.getLatLng().lat===c.lat&&marker.getLatLng().lng===c.lng){
-            marker.openPopup();
-          }
-        });
-      });
-    });
-  }
-
-  document.getElementById("tableCount").textContent=
-    numberFa(fires.length)+" رخداد";
-}
-
-function updateStats(){
-  const selectedFires=selectedDayKey
-    ?allFires.filter(f=>getDayKey(f)===selectedDayKey):[];
-  const selectedDate=selectedDayKey?new Date(selectedDayKey+"T00:00:00Z"):null;
-  const fiveDayStart=selectedDate?selectedDate.getTime()-4*86400000:null;
-
-  const count5=selectedDate?allFires.filter(f=>{
-    const key=getDayKey(f);
-    if(!key)return false;
-    const time=new Date(key+"T00:00:00Z").getTime();
-    return time>=fiveDayStart&&time<=selectedDate.getTime();
-  }).length:0;
-
-  let protectedCount=0;
-  if(protectedLoaded){
-    protectedCount=selectedFires.filter(f=>{
-      const c=getCoords(f);
-      return c&&isInProtectedArea(c.lat,c.lng);
-    }).length;
-  }
-
-  document.getElementById("count24").textContent=numberFa(selectedFires.length);
-  document.getElementById("count5").textContent=numberFa(count5);
-  document.getElementById("protectedCount").textContent=numberFa(protectedCount);
-  document.getElementById("totalCount").textContent=numberFa(allFires.length);
-}
-
 function applyFilters(){
-  const sat=document.getElementById("satFilter").value;
-  const conf=document.getElementById("confidenceFilter").value;
-  const search=document.getElementById("searchInput").value.trim().toLowerCase();
-  const protectedOnly=document.getElementById("protectedOnly").checked;
-
+  const sat=$("satFilter").value,conf=$("confidenceFilter").value,search=$("searchInput").value.trim().toLowerCase();
+  const protectedOnly=$("protectedOnly").checked,huntingOnly=$("huntingOnly").checked;
   visibleFires=allFires.filter(f=>{
     if(!selectedDayKey||getDayKey(f)!==selectedDayKey)return false;
-
     if(sat!=="all"&&!getSatellite(f).includes(sat))return false;
-
-    const confidence=getConfidence(f);
-
-    if(conf==="high"&&!["h","high"].includes(confidence))return false;
-
-    if(conf==="nominal"&&!["h","high","n","nominal"].includes(confidence))return false;
-
+    const cval=getConfidence(f);
+    const high=["h","high","4","nominal-high"].includes(cval);
+    const nominal=["n","nominal","h","high","4","3","medium"].includes(cval);
+    if(conf==="high"&&!high)return false;
+    if(conf==="nominal"&&!nominal)return false;
+    const c=getCoords(f);
     if(search){
-      const c=getCoords(f);
-      const text=[
-        f.id,f.fid,f.detection_id,
-        c?.lat,c?.lng,
-        getSatellite(f),
-        localDate(f),
-        localTime(f)
-      ].join(" ").toLowerCase();
-
-      if(!text.includes(search))return false;
+      const hay=[f.id,f.fid,f.detection_id,c?.lat,c?.lng,getSatellite(f),localDate(f),localTime(f)].join(" ").toLowerCase();
+      if(!hay.includes(search))return false;
     }
-
-    if(protectedOnly){
-      const c=getCoords(f);
-      if(!c||!isInProtectedArea(c.lat,c.lng))return false;
-    }
-
+    if(protectedOnly&&(!c||!isInProtectedArea(c.lat,c.lng)))return false;
+    if(huntingOnly&&(!c||!isInHuntingArea(c.lat,c.lng)))return false;
     return true;
   });
-
   renderMap(visibleFires);
-  renderTable(visibleFires);
+  $("selectedDayCount").textContent=numberFa(visibleFires.length)+" کانونِ منطبق";
 }
-
 async function loadJSON(url){
-  const response=await fetch(url+"?v="+Date.now(),{cache:"no-store"});
-  if(!response.ok)throw new Error(`خطا در دریافت ${url}: ${response.status}`);
-  return response.json();
+  const r=await fetch(url+"?v="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error(`خطا در دریافت ${url}: ${r.status}`);
+  return r.json();
 }
-
-async function loadFires(){
-  const data=await loadJSON(FIRE_DATA_URL);
-
-  const fires=Array.isArray(data)?data:
-    Array.isArray(data.fires)?data.fires:[];
-
-  allFires=fires.filter(f=>getCoords(f));
-  prepareDays();
-  updateStats();
-  applyFilters();
-
-  document.getElementById("systemStatus").textContent="داده‌ها دریافت شدند";
-
-  const updated=data.updated_at_local||
-    data.updated_at_utc||
-    data.updated_at_jalali||
-    "نامشخص";
-
-  document.getElementById("lastUpdate").textContent=
-    " | آخرین به‌روزرسانی: "+updated;
+function featureArray(data){
+  if(data?.type==="FeatureCollection")return data.features||[];
+  if(data?.type==="Feature")return [data];
+  return [];
 }
-
 async function loadBoundary(){
   try{
-    const data=await loadJSON(BOUNDARY_URL);
-    boundaryLayer.addData(data);
-
-    if(boundaryLayer.getBounds().isValid()){
-      map.fitBounds(boundaryLayer.getBounds(),{padding:[20,20]});
-    }
-  }catch(e){
-    console.warn("Boundary:",e);
-  }
+    const d=await loadJSON(BOUNDARY_URL);boundaryLayer.addData(d);
+    if(boundaryLayer.getBounds().isValid())map.fitBounds(boundaryLayer.getBounds(),{padding:[25,25]});
+  }catch(e){console.warn("Boundary:",e)}
 }
-
 async function loadProtectedAreas(){
-  try{
-    protectedData=await loadJSON(PROTECTED_URL);
-
-    protectedFeatures=protectedData.type==="FeatureCollection"
-      ?protectedData.features||[]
-      :protectedData.type==="Feature"
-        ?[protectedData]
-        :[];
-
-    protectedLayer.addData(protectedData);
-    protectedLoaded=true;
-    map.addLayer(protectedLayer);
-
-    updateStats();
-    applyFilters();
-
-  }catch(e){
-    console.warn("Protected areas:",e);
-    protectedLoaded=false;
-  }
+  try{const d=await loadJSON(PROTECTED_URL);protectedFeatures=featureArray(d);protectedLayer.addData(d);protectedLoaded=true;map.addLayer(protectedLayer)}
+  catch(e){protectedLoaded=false;console.warn("Protected areas:",e)}
 }
-
-document.getElementById("applyFilters").addEventListener("click",applyFilters);
-
-document.getElementById("daySlider").addEventListener("input",e=>{
-  selectDay(Number(e.target.value));
+async function loadHuntingAreas(){
+  try{const d=await loadJSON(HUNTING_URL);huntingFeatures=featureArray(d);huntingLayer.addData(d);huntingLoaded=true;map.addLayer(huntingLayer)}
+  catch(e){huntingLoaded=false;console.error("Hunting banned areas:",e);$("systemStatus").textContent="خطا در دریافت لایه شکارممنوع"}
+}
+async function loadFires(){
+  const data=await loadJSON(FIRE_DATA_URL);
+  const fires=Array.isArray(data)?data:(Array.isArray(data.fires)?data.fires:[]);
+  allFires=fires.filter(f=>getCoords(f));prepareDays();applyFilters();
+  $("systemStatus").textContent="داده‌ها دریافت شدند";
+  const updated=data.updated_at_local||data.updated_at_jalali||data.updated_at_utc||"نامشخص";
+  $("mapInfo").textContent=`${numberFa(visibleFires.length)} کانون | آخرین به‌روزرسانی: ${updated}`;
+  $("mapInfo").dataset.updated=updated;
+}
+function exportExcel(){
+  if(!visibleFires.length){alert("برای روز و فیلترهای انتخاب‌شده رخدادی وجود ندارد.");return}
+  if(typeof XLSX==="undefined"){alert("کتابخانه ساخت Excel بارگذاری نشده است. اتصال اینترنت را بررسی کنید.");return}
+  const rows=visibleFires.map(f=>{
+    const c=getCoords(f);
+    return {
+      "تاریخ شمسی":localDate(f),"ساعت ایران":localTime(f),
+      "عرض جغرافیایی":c?.lat??"","طول جغرافیایی":c?.lng??"",
+      "ماهواره":getSatellite(f),"FRP":f.frp??"",
+      "اطمینان":f.confidence??"","زمان سپری‌شده":ageText(ageHours(f)),
+      "منطقه حفاظت‌شده":c&&isInProtectedArea(c.lat,c.lng)?"بله":"خیر",
+      "منطقه شکارممنوع":c&&isInHuntingArea(c.lat,c.lng)?"بله":"خیر",
+      "شناسه":f.id||f.fid||f.detection_id||""
+    };
+  });
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws["!cols"]=[{wch:15},{wch:12},{wch:17},{wch:17},{wch:14},{wch:10},{wch:12},{wch:18},{wch:18},{wch:18},{wch:24}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"کانون‌های حریق");
+  XLSX.writeFile(wb,`fires-fars-${selectedDayKey||"selected"}.xlsx`);
+}
+async function exportPNG(){
+  if(typeof html2canvas==="undefined"){alert("کتابخانه تصویر بارگذاری نشده است.");return}
+  const btn=$("pngBtn"),old=btn.textContent;btn.textContent="در حال تهیه تصویر...";
+  try{
+    const canvas=await html2canvas($("map"),{useCORS:true,allowTaint:false,backgroundColor:"#d8c98d",scale:2,logging:false});
+    const a=document.createElement("a");a.download=`fars-fire-map-${selectedDayKey||"selected"}.png`;a.href=canvas.toDataURL("image/png");a.click();
+  }catch(e){
+    console.error(e);alert("تهیه تصویر کامل ممکن نشد؛ احتمالاً سرویس نقشه پایه اجازه دریافت تصویر از مرورگر را نمی‌دهد. لایه‌های داده و فیلترها همچنان فعال‌اند.");
+  }finally{btn.textContent=old}
+}
+function togglePanel(panelId,buttonId){
+  const p=$(panelId);p.classList.toggle("open");$(buttonId).classList.toggle("active",p.classList.contains("open"));
+  if(p.classList.contains("open"))$(panelId==="filterPanel"?"satFilter":"boundaryToggle").focus({preventScroll:true});
+}
+$("filterBtn").addEventListener("click",()=>togglePanel("filterPanel","filterBtn"));
+$("layersBtn").addEventListener("click",()=>togglePanel("layersPanel","layersBtn"));
+$("applyFilters").addEventListener("click",()=>{applyFilters();$("filterPanel").classList.remove("open");$("filterBtn").classList.remove("active")});
+$("resetFilters").addEventListener("click",()=>{
+  $("satFilter").value="all";$("confidenceFilter").value="all";$("searchInput").value="";
+  $("protectedOnly").checked=false;$("huntingOnly").checked=false;applyFilters();
 });
-document.getElementById("prevDay").addEventListener("click",()=>{
-  selectDay(selectedDayIndex-1);
-});
-document.getElementById("nextDay").addEventListener("click",()=>{
-  selectDay(selectedDayIndex+1);
-});
-
-document.getElementById("resetFilters").addEventListener("click",()=>{
-  document.getElementById("satFilter").value="all";
-  document.getElementById("confidenceFilter").value="all";
-  document.getElementById("searchInput").value="";
-  document.getElementById("protectedOnly").checked=false;
-  applyFilters();
-});
-
-document.getElementById("boundaryToggle").addEventListener("change",e=>{
-  if(e.target.checked)map.addLayer(boundaryLayer);
-  else map.removeLayer(boundaryLayer);
-});
-
-document.getElementById("protectedToggle").addEventListener("change",e=>{
-  if(e.target.checked&&protectedLoaded)map.addLayer(protectedLayer);
-  else map.removeLayer(protectedLayer);
-});
-
-document.getElementById("fireToggle").addEventListener("change",()=>{
-  renderMap(visibleFires);
-});
-
-document.getElementById("locateBtn").addEventListener("click",()=>{
+$("searchInput").addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters()});
+$("daySlider").addEventListener("input",e=>selectDay(Number(e.target.value)));
+$("prevDay").addEventListener("click",()=>selectDay(selectedDayIndex-1));
+$("nextDay").addEventListener("click",()=>selectDay(selectedDayIndex+1));
+$("boundaryToggle").addEventListener("change",e=>e.target.checked?map.addLayer(boundaryLayer):map.removeLayer(boundaryLayer));
+$("protectedToggle").addEventListener("change",e=>e.target.checked&&protectedLoaded?map.addLayer(protectedLayer):map.removeLayer(protectedLayer));
+$("huntingToggle").addEventListener("change",e=>e.target.checked&&huntingLoaded?map.addLayer(huntingLayer):map.removeLayer(huntingLayer));
+$("fireToggle").addEventListener("change",()=>renderMap(visibleFires));
+$("locateBtn").addEventListener("click",()=>{
   map.locate({setView:true,maxZoom:13,enableHighAccuracy:true});
 });
-
-map.on("locationfound",e=>{
-  L.marker(e.latlng).addTo(map)
-    .bindPopup("موقعیت فعلی شما")
-    .openPopup();
-});
-
-map.on("locationerror",()=>{
-  alert("دسترسی به موقعیت مکانی امکان‌پذیر نیست.");
-});
-
-document.getElementById("searchInput").addEventListener("keydown",e=>{
-  if(e.key==="Enter")applyFilters();
-});
+map.on("locationfound",e=>L.marker(e.latlng).addTo(map).bindPopup("موقعیت فعلی شما").openPopup());
+map.on("locationerror",()=>alert("دسترسی به موقعیت مکانی امکان‌پذیر نیست."));
+$("excelBtn").addEventListener("click",exportExcel);
+$("pngBtn").addEventListener("click",exportPNG);
 
 async function start(){
   await loadBoundary();
-  await loadProtectedAreas();
-
-  try{
-    await loadFires();
-  }catch(e){
-    console.error(e);
-    document.getElementById("systemStatus").textContent="خطا در دریافت داده‌ها";
-    document.getElementById("fireTable").innerHTML=
-      `<tr><td colspan="8" style="text-align:center;color:#ff7777">
-      دریافت فایل fires.json از ریشه مخزن ناموفق بود.
-      </td></tr>`;
-  }
-
-  document.getElementById("loading").style.display="none";
+  await Promise.all([loadProtectedAreas(),loadHuntingAreas()]);
+  try{await loadFires()}
+  catch(e){console.error(e);$("systemStatus").textContent="خطا در دریافت داده‌ها";$("mapInfo").textContent="دریافت fires.json ناموفق بود"}
+  $("loading").style.display="none";
+  setTimeout(()=>map.invalidateSize(),150);
 }
-
 start();
 </script>
-
 </body>
 </html>
