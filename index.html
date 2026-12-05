@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#e9b91e">
 <title>دیده‌بان حریق استان فارس</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -76,6 +77,11 @@ button,input,select{font:inherit}
 .iconbtn:active{transform:translateY(0)}
 .iconbtn.active{background:#f0c62f;color:#17191b;border-color:#8a6c0c}
 .iconbtn:focus-visible{outline:2px solid #17191b;outline-offset:2px}
+.iconbtn:disabled{opacity:.75;cursor:progress}
+.iconbtn.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.iconbtn.ok{background:#1c7a4c;color:#fff;border-color:#0b4527}
+.iconbtn.err{background:#a52323;color:#fff;border-color:#6b1414}
 
 /* ---------- Map ---------- */
 .main{position:relative;min-height:0;overflow:hidden}
@@ -222,6 +228,9 @@ button,input,select{font:inherit}
 
 <header class="topbar">
   <div class="head-actions">
+    <button class="iconbtn" id="refreshBtn" type="button" title="به‌روزرسانی دستی داده‌ها" aria-label="به‌روزرسانی دستی داده‌ها">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10h-5.4"/></svg>
+    </button>
     <button class="iconbtn" id="layersBtn" type="button" title="لایه‌های نقشه" aria-label="لایه‌های نقشه" aria-expanded="false" aria-controls="layersPanel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
     </button>
@@ -306,9 +315,12 @@ button,input,select{font:inherit}
 </footer>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
+        integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
+        integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>
 "use strict";
 const FIRE_DATA_URL="./fires.json";
@@ -356,6 +368,7 @@ const huntingLayer=L.geoJSON(null,{
 });
 
 let allFires=[],visibleFires=[],availableDays=[],selectedDayIndex=0,selectedDayKey=null,rangeMode=null;
+let lastUpdatedStamp=null,refreshBusy=false;
 let boundaryFeatures=[],boundaryLoaded=false,farsOnly=true;
 let protectedFeatures=[],huntingFeatures=[],protectedLoaded=false,huntingLoaded=false;
 let lastUpdateText="—";
@@ -748,8 +761,12 @@ function applyFilters(){
 }
 
 /* ---------- loaders ---------- */
-async function loadJSON(url){
-  const r=await fetch(url+"?v="+Date.now(),{cache:"no-store"});
+const STATIC_VERSION="2026-12-05";
+async function loadJSON(url,{fresh=false}={}){
+  // fresh=true  -> always revalidate with the server (304 if unchanged, ~300 bytes)
+  // fresh=false -> immutable boundary files, cached by the browser
+  const target=fresh?url:url+"?v="+STATIC_VERSION;
+  const r=await fetch(target,{cache:fresh?"no-cache":"default"});
   if(!r.ok)throw new Error(`خطا در دریافت ${url}: ${r.status}`);
   return r.json();
 }
@@ -786,9 +803,10 @@ async function loadHuntingAreas(){
   }catch(e){huntingLoaded=false;console.warn("Hunting banned areas:",e)}
 }
 async function loadFires(){
-  const data=await loadJSON(FIRE_DATA_URL);
+  const data=await loadJSON(FIRE_DATA_URL,{fresh:true});
   const fires=Array.isArray(data)?data:(Array.isArray(data.fires)?data.fires:[]);
   allFires=fires.filter(f=>!!getCoords(f));
+  if(!Array.isArray(data)&&data.updated_at_utc)lastUpdatedStamp=data.updated_at_utc;
   applyUpdateStatus(Array.isArray(data)?null:data);
   prepareDays();
   renderRangeCounts();
@@ -843,6 +861,107 @@ async function exportPNG(){
   }finally{
     btn.disabled=false;
     btn.setAttribute("title",oldTitle||"تصویر نقشه");
+  }
+}
+
+/* ---------- manual refresh (GitHub Actions workflow_dispatch) ---------- */
+const GH_OWNER="hashempoorsadegh214-prog";
+const GH_REPO="Dedyban-hariq-fars";
+const GH_WORKFLOW="update-fires.yml";
+const GH_REF="main";
+const GH_TOKEN_KEY="dbf_gh_token";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function getGhToken(){
+  let t=null;
+  try{t=localStorage.getItem(GH_TOKEN_KEY)}catch(e){}
+  if(t&&t.trim())return t.trim();
+  const msg="برای به‌روزرسانی دستی، یک «توکن دسترسی» گیت‌هاب لازم است.\n\n"+
+    "۱) در گیت‌هاب: Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token\n"+
+    "۲) دسترسی را فقط به مخزن Dedyban-hariq-fars بدهید و در بخش Permissions، گزینه Actions را روی Read and write بگذارید.\n"+
+    "۳) توکن ساخته‌شده را اینجا بچسبانید.\n\n"+
+    "توکن فقط در همین مرورگر ذخیره می‌شود و داخل سایت منتشر نمی‌شود.";
+  const v=window.prompt(msg,"");
+  if(!v||!v.trim())return null;
+  try{localStorage.setItem(GH_TOKEN_KEY,v.trim())}catch(e){}
+  return v.trim();
+}
+async function ghDispatch(token){
+  const r=await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`,{
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer "+token,
+      "Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2022-11-28",
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({ref:GH_REF,inputs:{mode:"daily"}})
+  });
+  if(r.status===204)return;
+  let msg="";
+  try{const j=await r.json();msg=j.message||""}catch(e){}
+  const err=new Error(msg||("HTTP "+r.status));
+  err.status=r.status;
+  throw err;
+}
+async function waitForNewData(prevStamp){
+  for(let i=0;i<36;i++){
+    await sleep(10000);
+    try{
+      const r=await fetch(FIRE_DATA_URL+"?t="+Date.now(),{cache:"no-store"});
+      if(!r.ok)continue;
+      const d=await r.json();
+      const stamp=d&&d.updated_at_utc;
+      if(stamp&&stamp!==prevStamp){
+        await loadFires();
+        return true;
+      }
+    }catch(e){}
+  }
+  return false;
+}
+function flashBtn(btn,cls,ms){
+  btn.classList.add(cls);
+  setTimeout(()=>btn.classList.remove(cls),ms);
+}
+async function manualRefresh(){
+  if(refreshBusy)return;
+  const btn=$("refreshBtn");
+  const token=getGhToken();
+  if(!token){alert("بدون توکن دسترسی، به‌روزرسانی دستی ممکن نیست.");return}
+  refreshBusy=true;
+  btn.disabled=true;
+  btn.classList.add("spin");
+  btn.setAttribute("title","در حال ارسال درخواست به‌روزرسانی…");
+  const prevStamp=lastUpdatedStamp;
+  try{
+    await ghDispatch(token);
+    btn.setAttribute("title","در حال دریافت داده‌های تازه…");
+    const ok=await waitForNewData(prevStamp);
+    if(ok){
+      flashBtn(btn,"ok",4000);
+      btn.setAttribute("title","داده‌ها به‌روز شد");
+    }else{
+      flashBtn(btn,"err",4000);
+      btn.setAttribute("title","به‌روزرسانی دستی داده‌ها");
+      alert("درخواست به‌روزرسانی ارسال شد، اما داده تازه‌ای در ۶ دقیقه دریافت نشد. چند دقیقه بعد صفحه را دوباره باز کنید.");
+    }
+  }catch(e){
+    flashBtn(btn,"err",4000);
+    btn.setAttribute("title","به‌روزرسانی دستی داده‌ها");
+    if(e.status===401||e.status===403){
+      try{localStorage.removeItem(GH_TOKEN_KEY)}catch(_){}
+      alert("توکن دسترسی معتبر نیست یا دسترسی Actions: write ندارد. توکن پاک شد؛ با کلیک دوباره، توکن تازه وارد کنید.");
+    }else if(e.status===404){
+      alert("مخزن یا فایل ورک‌فلو پیدا نشد. مطمئن شوید نام مخزن و فایل update-fires.yml درست است.");
+    }else{
+      alert("ارسال درخواست به‌روزرسانی ناموفق بود: "+e.message);
+    }
+  }finally{
+    refreshBusy=false;
+    btn.disabled=false;
+    btn.classList.remove("spin");
+    if(!btn.classList.contains("ok"))btn.setAttribute("title","به‌روزرسانی دستی داده‌ها");
   }
 }
 
@@ -914,6 +1033,7 @@ $("farsOnlyToggle").addEventListener("change",e=>{
   applyFilters();
 });
 
+$("refreshBtn").addEventListener("click",manualRefresh);
 $("excelBtn").addEventListener("click",exportExcel);
 $("pngBtn").addEventListener("click",exportPNG);
 
