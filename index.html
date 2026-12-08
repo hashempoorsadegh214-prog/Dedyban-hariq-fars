@@ -260,7 +260,7 @@ button,input,select{font:inherit}
 
   <div class="brand">
     <h1>دیده‌بان حریق استان فارس</h1>
-    <p>پایش و شناسایی کانون‌های آتش‌سوزی با استفاده از داده‌های سنجش از دور</p>
+    <p>پایش و شناسایی کانون‌های رخدادهای حرارتی با استفاده از داده‌های سنجش از دور</p>
   </div>
 
 </header>
@@ -287,13 +287,13 @@ button,input,select{font:inherit}
   <div id="loading">در حال بارگذاری داده‌ها…</div>
 </main>
 
-<section class="legendbox" aria-label="راهنمای زمان شناسایی کانون‌های حریق">
-  <h2>راهنمای زمان شناسایی کانون‌های حریق</h2>
+<section class="legendbox" aria-label="راهنمای زمان شناسایی کانون‌های رخداد های حرارتی">
+  <h2>راهنمای زمان شناسایی کانون‌های رخداد های حرارتی</h2>
   <div class="legendrow">
   <div class="ranges" role="group" aria-label="بازه نمایش حریق‌ها">
-    <button type="button" class="rng" id="rangeToday" data-range="today" aria-pressed="false">حریق‌های امروز<span class="rng-count" id="rangeTodayCount">۰</span></button>
-    <button type="button" class="rng" id="range24" data-range="24h" aria-pressed="false">حریق‌های ۲۴ ساعت گذشته<span class="rng-count" id="range24Count">۰</span></button>
-    <button type="button" class="rng" id="range7" data-range="7d" aria-pressed="false">حریق‌های ۷ روز گذشته<span class="rng-count" id="range7Count">۰</span></button>
+    <button type="button" class="rng" id="rangeToday" data-range="today" aria-pressed="false">رخدادهای امروز<span class="rng-count" id="rangeTodayCount">۰</span></button>
+    <button type="button" class="rng" id="range24" data-range="24h" aria-pressed="false">رخدادهای ۲۴ ساعت گذشته<span class="rng-count" id="range24Count">۰</span></button>
+    <button type="button" class="rng" id="range7" data-range="7d" aria-pressed="false">رخدادهای ۷ روز گذشته<span class="rng-count" id="range7Count">۰</span></button>
   </div>
   <div class="status-board" role="status" aria-live="polite">
     <i class="led load" id="statusLed" aria-hidden="true"></i>
@@ -702,9 +702,9 @@ function rangeFires(mode){
   return [];
 }
 const RANGE_META={
-  today:{label:"حریق‌های امروز"},
-  "24h":{label:"حریق‌های ۲۴ ساعت گذشته"},
-  "7d":{label:"حریق‌های ۷ روز گذشته"}
+  today:{label:"رخدادهای امروز"},
+  "24h":{label:"رخدادهای ۲۴ ساعت گذشته"},
+  "7d":{label:"رخدادهای ۷ روز گذشته"}
 };
 function renderRangeCounts(){
   const map={"today":"rangeTodayCount","24h":"range24Count","7d":"range7Count"};
