@@ -1,7 +1,7 @@
 {
-  "updated_at_utc": "2026-12-09T03:43:21Z",
-  "updated_at_local": "2026-12-09T07:13:21.012008+03:30",
-  "updated_at_jalali": "۱۴۰۵/۰۹/۱۸ ۰۷:۱۳",
+  "updated_at_utc": "2026-12-09T15:54:03Z",
+  "updated_at_local": "2026-12-09T19:24:03.741895+03:30",
+  "updated_at_jalali": "۱۴۰۵/۰۹/۱۸ ۱۹:۲۴",
   "timezone": "Asia/Tehran",
   "window_start_local": "2026-11-30",
   "window_start_jalali": "۱۴۰۵/۰۹/۰۹",
@@ -10,24 +10,24 @@
   "archive_days": 30,
   "archive_backfill_completed": false,
   "collection_mode": "daily",
-  "total_count": 108,
+  "total_count": 109,
   "source_status": {
     "VIIRS_NOAA20_NRT": {
       "success": true,
       "requests": 2,
-      "raw": 436,
-      "valid": 57,
-      "inside_fars": 57,
-      "dropped_outside_fars": 379,
+      "raw": 458,
+      "valid": 58,
+      "inside_fars": 58,
+      "dropped_outside_fars": 400,
       "unavailable_days": 0
     },
     "VIIRS_NOAA21_NRT": {
       "success": true,
       "requests": 2,
-      "raw": 388,
+      "raw": 396,
       "valid": 35,
       "inside_fars": 35,
-      "dropped_outside_fars": 353,
+      "dropped_outside_fars": 361,
       "unavailable_days": 0
     },
     "VIIRS_SNPP_NRT": {
@@ -2417,6 +2417,28 @@
       "local_date_jalali": "۱۴۰۵/۰۹/۱۸",
       "local_time_jalali": "۰۲:۵۴",
       "local_datetime_jalali": "۱۴۰۵/۰۹/۱۸ ۰۲:۵۴"
+    },
+    {
+      "lat": 29.2571,
+      "lng": 53.12242,
+      "brightness": 331.34,
+      "confidence": "n",
+      "acq_date": "2026-12-09",
+      "acq_time": "0900",
+      "satellite": "NOAA20",
+      "source": "VIIRS_NOAA20_NRT",
+      "frp": 1.59,
+      "daynight": "D",
+      "scan": 0.35,
+      "track": 0.57,
+      "instrument": "VIIRS",
+      "version": "2.0NRT",
+      "acq_datetime_utc": "2026-12-09T09:00:00Z",
+      "local_date": "2026-12-09",
+      "acq_datetime_local": "2026-12-09T12:30:00+03:30",
+      "local_date_jalali": "۱۴۰۵/۰۹/۱۸",
+      "local_time_jalali": "۱۲:۳۰",
+      "local_datetime_jalali": "۱۴۰۵/۰۹/۱۸ ۱۲:۳۰"
     }
   ]
 }
