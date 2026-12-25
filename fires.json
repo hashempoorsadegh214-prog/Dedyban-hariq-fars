@@ -1,7 +1,7 @@
 {
-  "updated_at_utc": "2026-12-25T01:15:27Z",
-  "updated_at_local": "2026-12-25T04:45:27.707652+03:30",
-  "updated_at_jalali": "۱۴۰۵/۱۰/۰۴ ۰۴:۴۵",
+  "updated_at_utc": "2026-12-25T10:18:43Z",
+  "updated_at_local": "2026-12-25T13:48:43.521705+03:30",
+  "updated_at_jalali": "۱۴۰۵/۱۰/۰۴ ۱۳:۴۸",
   "timezone": "Asia/Tehran",
   "window_start_local": "2026-12-16",
   "window_start_jalali": "۱۴۰۵/۰۹/۲۵",
@@ -10,15 +10,15 @@
   "archive_days": 30,
   "archive_backfill_completed": false,
   "collection_mode": "daily",
-  "total_count": 237,
+  "total_count": 239,
   "source_status": {
     "VIIRS_NOAA20_NRT": {
       "success": true,
       "requests": 2,
-      "raw": 1119,
-      "valid": 111,
-      "inside_fars": 111,
-      "dropped_outside_fars": 1008,
+      "raw": 1162,
+      "valid": 113,
+      "inside_fars": 113,
+      "dropped_outside_fars": 1049,
       "unavailable_days": 0
     },
     "VIIRS_NOAA21_NRT": {
@@ -5255,6 +5255,50 @@
       "local_date_jalali": "۱۴۰۵/۱۰/۰۴",
       "local_time_jalali": "۰۱:۵۹",
       "local_datetime_jalali": "۱۴۰۵/۱۰/۰۴ ۰۱:۵۹"
+    },
+    {
+      "lat": 28.68023,
+      "lng": 52.09304,
+      "brightness": 296.57,
+      "confidence": "n",
+      "acq_date": "2026-12-24",
+      "acq_time": "2324",
+      "satellite": "NOAA20",
+      "source": "VIIRS_NOAA20_NRT",
+      "frp": 0.49,
+      "daynight": "N",
+      "scan": 0.73,
+      "track": 0.76,
+      "instrument": "VIIRS",
+      "version": "2.0NRT",
+      "acq_datetime_utc": "2026-12-24T23:24:00Z",
+      "local_date": "2026-12-25",
+      "acq_datetime_local": "2026-12-25T02:54:00+03:30",
+      "local_date_jalali": "۱۴۰۵/۱۰/۰۴",
+      "local_time_jalali": "۰۲:۵۴",
+      "local_datetime_jalali": "۱۴۰۵/۱۰/۰۴ ۰۲:۵۴"
+    },
+    {
+      "lat": 28.68232,
+      "lng": 52.08731,
+      "brightness": 297.39,
+      "confidence": "n",
+      "acq_date": "2026-12-24",
+      "acq_time": "2324",
+      "satellite": "NOAA20",
+      "source": "VIIRS_NOAA20_NRT",
+      "frp": 2.55,
+      "daynight": "N",
+      "scan": 0.73,
+      "track": 0.76,
+      "instrument": "VIIRS",
+      "version": "2.0NRT",
+      "acq_datetime_utc": "2026-12-24T23:24:00Z",
+      "local_date": "2026-12-25",
+      "acq_datetime_local": "2026-12-25T02:54:00+03:30",
+      "local_date_jalali": "۱۴۰۵/۱۰/۰۴",
+      "local_time_jalali": "۰۲:۵۴",
+      "local_datetime_jalali": "۱۴۰۵/۱۰/۰۴ ۰۲:۵۴"
     }
   ]
 }
