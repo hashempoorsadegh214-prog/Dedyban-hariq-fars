@@ -2,9 +2,9 @@
   "date": "2026-12-29",
   "date_jalali": "۱۴۰۵/۱۰/۰۸",
   "timezone": "Asia/Tehran",
-  "updated_at_utc": "2026-12-29T06:57:31Z",
-  "updated_at_local": "2026-12-29T10:27:31.373860+03:30",
-  "total_count": 8,
+  "updated_at_utc": "2026-12-29T17:10:24Z",
+  "updated_at_local": "2026-12-29T20:40:24.970351+03:30",
+  "total_count": 9,
   "fires": [
     {
       "lat": 29.73655,
@@ -181,6 +181,28 @@
       "local_date_jalali": "۱۴۰۵/۱۰/۰۸",
       "local_time_jalali": "۰۲:۲۲",
       "local_datetime_jalali": "۱۴۰۵/۱۰/۰۸ ۰۲:۲۲"
+    },
+    {
+      "lat": 28.32699,
+      "lng": 55.17098,
+      "brightness": 338.58,
+      "confidence": "n",
+      "acq_date": "2026-12-29",
+      "acq_time": "0926",
+      "satellite": "NOAA20",
+      "source": "VIIRS_NOAA20_NRT",
+      "frp": 3.65,
+      "daynight": "D",
+      "scan": 0.41,
+      "track": 0.37,
+      "instrument": "VIIRS",
+      "version": "2.0NRT",
+      "acq_datetime_utc": "2026-12-29T09:26:00Z",
+      "local_date": "2026-12-29",
+      "acq_datetime_local": "2026-12-29T12:56:00+03:30",
+      "local_date_jalali": "۱۴۰۵/۱۰/۰۸",
+      "local_time_jalali": "۱۲:۵۶",
+      "local_datetime_jalali": "۱۴۰۵/۱۰/۰۸ ۱۲:۵۶"
     }
   ]
 }
