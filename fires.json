@@ -1,7 +1,7 @@
 {
-  "updated_at_utc": "2026-12-30T06:05:36Z",
-  "updated_at_local": "2026-12-30T09:35:36.853309+03:30",
-  "updated_at_jalali": "۱۴۰۵/۱۰/۰۹ ۰۹:۳۵",
+  "updated_at_utc": "2026-12-30T14:07:38Z",
+  "updated_at_local": "2026-12-30T17:37:38.859761+03:30",
+  "updated_at_jalali": "۱۴۰۵/۱۰/۰۹ ۱۷:۳۷",
   "timezone": "Asia/Tehran",
   "window_start_local": "2026-12-21",
   "window_start_jalali": "۱۴۰۵/۰۹/۳۰",
@@ -15,10 +15,10 @@
     "VIIRS_NOAA20_NRT": {
       "success": true,
       "requests": 2,
-      "raw": 1082,
+      "raw": 1083,
       "valid": 110,
       "inside_fars": 110,
-      "dropped_outside_fars": 972,
+      "dropped_outside_fars": 973,
       "unavailable_days": 0
     },
     "VIIRS_NOAA21_NRT": {
